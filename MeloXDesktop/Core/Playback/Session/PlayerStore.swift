@@ -201,6 +201,9 @@ final class PlayerStore {
     private var currentLoadShouldAutoplay = false
 
     @ObservationIgnored
+    private var playbackRoute = MusicPlaybackRoute()
+
+    @ObservationIgnored
     private var currentPlaybackSource: PlaybackSource?
 
     @ObservationIgnored
@@ -1017,9 +1020,12 @@ final class PlayerStore {
 
     private func loadCurrentSong(
         autoplay: Bool,
-        startAt: TimeInterval = 0
+        startAt: TimeInterval = 0,
+        recoveringFrom: Error? = nil
     ) async {
         guard let song = playbackQueue.currentSong else { return }
+        if recoveringFrom == nil { playbackRoute = MusicPlaybackRoute() }
+        let route = playbackRoute
         cancelAutoMixPreparation()
         loadGeneration += 1
         let generation = loadGeneration
@@ -1064,23 +1070,28 @@ final class PlayerStore {
         persistSnapshot()
 
         do {
-            let source: PlaybackSource
-            if let ref = song.musicSource {
-                source = try await MusicSourceLibrary.shared.resolve(ref)
-            } else if LocalMusicLibrary.identifiers.contains(song.id) {
-                source = try await LocalMusicLibrary.shared.source(for: song.id)
-            } else if let downloadedSource = downloads.localPlaybackSource(songID: song.id) {
-                source = downloadedSource
-                isUsingDownloadedSource = true
-            } else if let cachedDetailedSong {
-                source = try await api.playbackSource(
-                    for: cachedDetailedSong
-                )
-            } else {
-                // A list response can contain only part of the quality
-                // metadata. Let the v1 source endpoint try the requested
-                // level while song details resolve in parallel.
-                source = try await api.playbackSource(id: song.id)
+            let routingSong = song.isrc == nil ? (cachedDetailedSong ?? song) : song
+            let source = try await route.resolve(
+                routingSong, api: api, recoveringFrom: recoveringFrom,
+                isCurrent: { generation == self.loadGeneration }
+            ) {
+                if let ref = song.musicSource {
+                    return try await MusicSourceLibrary.shared.resolve(ref)
+                } else if LocalMusicLibrary.identifiers.contains(song.id) {
+                    return try await LocalMusicLibrary.shared.source(for: song.id)
+                } else if let downloadedSource = downloads.localPlaybackSource(songID: song.id) {
+                    isUsingDownloadedSource = true
+                    return downloadedSource
+                } else if let cachedDetailedSong {
+                    return try await api.playbackSource(
+                        for: cachedDetailedSong
+                    )
+                } else {
+                    // A list response can contain only part of the quality
+                    // metadata. Let the v1 source endpoint try the requested
+                    // level while song details resolve in parallel.
+                    return try await api.playbackSource(id: song.id)
+                }
             }
             guard generation == loadGeneration, currentSong?.id == song.id else { return }
             isResolvingSource = false
@@ -1118,6 +1129,7 @@ final class PlayerStore {
     }
 
     private func handleEngineFailure(_ error: Error) async {
+        guard !isResolvingSource else { return }
         if let playbackError = error as? AudioPlaybackError,
            case .itemFailed = playbackError,
            isUsingDownloadedSource,
@@ -1130,6 +1142,12 @@ final class PlayerStore {
                 autoplay: shouldAutoplay,
                 startAt: resumePosition
             )
+            return
+        }
+
+        if let playbackError = error as? AudioPlaybackError, case .itemFailed = playbackError,
+           let song = currentSong, playbackRoute.canRecover(song) {
+            await loadCurrentSong(autoplay: currentLoadShouldAutoplay, startAt: estimatedProgress(), recoveringFrom: error)
             return
         }
 
@@ -1205,8 +1223,11 @@ final class PlayerStore {
             }
         }
         engine.onFailure = { [weak self] error in
+            guard let self else { return }
+            let generation = self.loadGeneration
             Task { @MainActor in
-                await self?.handleEngineFailure(error)
+                guard generation == self.loadGeneration else { return }
+                await self.handleEngineFailure(error)
             }
         }
         engine.onInterruptionBegan = { [weak self] _ in
@@ -1769,6 +1790,7 @@ final class PlayerStore {
             rate: engine.state == .playing ? 1 : 0
         )
         seekRevision += 1
+        playbackRoute = MusicPlaybackRoute()
         currentPlaybackSource = context.source
         effectivePlaybackQuality = context.source.quality
         isUsingDownloadedSource =

@@ -16,13 +16,14 @@
 - 增加了「本地音乐」，可批量导入音频离线播放，也可扫描文件夹及其子目录，在原位置播放歌曲。再次扫描可更新曲库，支持按歌名、歌手或专辑搜索
 - 增加了本地歌词，可读取音频内嵌歌词或手动指定歌词文件，扫描的歌曲还会自动匹配同目录的同名歌词。LRC 随播放逐行高亮，TTML 支持逐词同步，TXT 可滚动阅读
 - 增加了自定义歌词源，支持通过 HTTPS 地址模板获取 LRC、TTML 或 JSON 歌词，并在歌词设置中切换来源
-- 增加了音乐源插件，可在通用设置中导入、配置和启用 .meisource 插件，搜索时可切换到内置的 QQ 音乐或 iTunes 试听源
+- 增加了音乐源插件，可在通用设置中导入、配置和启用 .meisource 插件，可选择默认源。歌曲搜索无结果或请求失败时会自动换源，播放失败时仅尝试能核对为同一录音的来源
 - 增加了歌单手动排序，可拖动调整音乐库中的歌单或自建歌单中的歌曲顺序，保存后同步到网易云音乐
 - 增加了 overtone:// 跳转链接，可直接打开歌曲、歌单、专辑或歌手详情，例如 overtone://song/186016
 - 增加了「一起听」的本机随机播放、单曲循环和列表循环选项（感谢 @Ranco7）
 - 增加了「混合播放」设置，开启后可同时听到音乐和其他 App 的声音（感谢 @Ranco7）
 - 再次点按「搜索」标签可返回搜索框并输入关键词。
-- 首页新增「最新发布」入口，可浏览新歌和新碟。
+- 首页右上角保留个人头像，资料库右上角可新建播放列表。搜索结果可滚动到顶栏下方。
+- 修复播放页系统音量条上若隐若现的第二个滑块。
 - 修改了制作团队与歌手详情页的 UI，使其更贴合 Apple Music
 - 修复了快速拖动播放进度条时反复缓冲、播放卡顿的问题
 - 修复了深色播放器中歌词分享按钮的文字和图标不可见的问题
@@ -43,7 +44,7 @@
 - Added Local Music. Import audio files for offline playback or scan a folder and its subfolders to play tracks in place. Rescan to update the library, or search it by title, artist, or album
 - Added local lyrics. Scanned tracks can use a matching lyrics file, and any local track can use embedded lyrics or a file you choose. LRC highlights by line, TTML supports word timing, and plain-text lyrics can be scrolled
 - Added custom lyrics sources that fetch LRC, TTML, or JSON lyrics using HTTPS URL templates. Switch sources in Lyrics settings
-- Added music source plugins. Import, configure, and enable .meisource files in General settings, or select the built-in QQ Music or iTunes Previews source in Search
+- Added music source plugins. Import, configure, and enable .meisource files in General settings, and choose a default. Song searches try another enabled source on an error or empty result. Playback can recover through a source with a verified recording match
 - Added manual ordering for library playlists and tracks in playlists you created. Drag to reorder, then save to sync with NetEase Cloud Music
 - Added overtone:// links to open songs, playlists, albums, and artists directly, such as overtone://song/186016
 - Added local shuffle, repeat-one, and repeat-all options to Listen Together (thanks to @Ranco7)
@@ -51,7 +52,8 @@
 - Added a shortcut to start typing by tapping the Search tab again
 - Updated the song credits and artist pages to more closely match the design of Apple Music
 - Fixed repeated buffering and playback stutter when scrubbing quickly
-- Open Latest Releases from Home to browse new songs and albums
+- Open your profile from Home or create a playlist from the Library toolbar. Search results scroll beneath the navigation bar.
+- Fixed a faint second thumb on the system volume slider in Now Playing.
 - Fixed the missing label and icon on the lyrics share button in the dark player
 - Fixed Listen Together jumping back after a track change, occasionally missing local playback commands, and replaying old commands after playlist updates (thanks to @Ranco7)
 - Fixed songs being reported as unavailable after a temporary playback URL failure. The player now retries first (thanks to @Ranco7)
@@ -63,7 +65,7 @@
 - 增加了音乐库侧栏的「本地音乐」，可批量导入音频离线播放，也可扫描文件夹及其子目录，在原位置播放歌曲。再次扫描可更新曲库
 - 增加了本地歌词，可读取音频内嵌歌词或手动指定歌词文件，扫描的歌曲还会自动匹配同目录的同名歌词。LRC 随播放逐行高亮，TTML 支持逐词同步，TXT 可滚动阅读
 - 增加了自定义歌词源，支持通过 HTTPS 地址模板获取 LRC、TTML 或 JSON 歌词，并在歌词设置中切换来源
-- 增加了音乐源插件，可在通用设置中导入、配置和启用 .meisource 插件，搜索时可切换到内置的 QQ 音乐或 iTunes 试听源
+- 增加了音乐源插件，可在通用设置中导入、配置和启用 .meisource 插件，可选择默认源。歌曲搜索无结果或请求失败时会自动换源，播放失败时仅尝试能核对为同一录音的来源
 - 增加了歌单手动排序，可拖动调整音乐库中的歌单或自建歌单中的歌曲顺序，保存后同步到网易云音乐
 - 增加了 overtone:// 跳转链接，可直接打开歌曲、歌单、专辑或歌手详情，例如 overtone://song/186016
 - 增加了收藏歌曲搜索，支持按歌名、歌手或专辑查找，并播放全部匹配歌曲（感谢 @BAOXIAOPAI）
@@ -81,7 +83,7 @@
 - Added Local Music to the library sidebar. Import audio files for offline playback or scan a folder and its subfolders to play tracks in place. Rescan to update the library
 - Added local lyrics. Scanned tracks can use a matching lyrics file, and any local track can use embedded lyrics or a file you choose. LRC highlights by line, TTML supports word timing, and plain-text lyrics can be scrolled
 - Added custom lyrics sources that fetch LRC, TTML, or JSON lyrics using HTTPS URL templates. Switch sources in Lyrics settings
-- Added music source plugins. Import, configure, and enable .meisource files in General settings, or select the built-in QQ Music or iTunes Previews source in Search
+- Added music source plugins. Import, configure, and enable .meisource files in General settings, and choose a default. Song searches try another enabled source on an error or empty result. Playback can recover through a source with a verified recording match
 - Added manual ordering for library playlists and tracks in playlists you created. Drag to reorder, then save to sync with NetEase Cloud Music
 - Added overtone:// links to open songs, playlists, albums, and artists directly, such as overtone://song/186016
 - Added search across Liked Songs by title, artist, or album, with an option to play all matches (thanks to @BAOXIAOPAI)

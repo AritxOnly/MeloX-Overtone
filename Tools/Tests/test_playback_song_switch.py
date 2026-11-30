@@ -24,7 +24,13 @@ def method(source, signature):
 
 
 STUBS = r"""
-struct Song { let id = 2; let durationMS = 300_000; let musicSource: String? = nil }
+struct Song { let id = 2; let durationMS = 300_000; let musicSource: String? = nil; let isrc: String? = nil }
+@MainActor final class MusicPlaybackRoute {
+    func resolve(_ song: Song, api: API, recoveringFrom: Error?, isCurrent: () -> Bool,
+                 original: () async throws -> PlaybackSource) async throws -> PlaybackSource {
+        try await original()
+    }
+}
 struct MusicSourceLibrary {
     static let shared = Self()
     func resolve(_ ref: String) async throws -> PlaybackSource { fatalError("Unexpected plugin source") }
@@ -80,6 +86,7 @@ struct Downloads {
     var isLoading = false
     var isPlaying = true
     var isUsingDownloadedSource = false
+    var playbackRoute = MusicPlaybackRoute()
     var currentPlaybackSource: PlaybackSource?
     var effectivePlaybackQuality: Int?
     var currentLoadShouldAutoplay = false

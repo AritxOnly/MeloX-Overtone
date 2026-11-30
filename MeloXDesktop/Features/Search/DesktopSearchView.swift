@@ -19,7 +19,6 @@ private final class DesktopSearchStore {
     private var resultCache = SearchResultCache()
 
     func search(using model: DesktopAppModel, debounced: Bool = false) async {
-        if case .plugin = source { activeSearchID = nil; isSearching = false; return }
         let keyword = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !keyword.isEmpty else {
             activeSearchID = nil
@@ -32,8 +31,9 @@ private final class DesktopSearchStore {
 
         let requestedKind = kind
         let requestedSource = source
+        let order = MusicSourceLibrary.shared.searchOrder
         if requestedSource == .catalog,
-           let cached = resultCache.value(for: keyword, kind: requestedKind) {
+           let cached = resultCache.value(for: keyword, kind: requestedKind, order: order) {
             activeSearchID = nil
             payload = cached
             errorMessage = nil
@@ -59,10 +59,8 @@ private final class DesktopSearchStore {
             guard activeSearchID == searchID else { return }
             let loadedPayload: SearchPayload
             if requestedSource == .catalog {
-                loadedPayload = try await model.api.search(
-                    keyword,
-                    kind: requestedKind,
-                    limit: 60
+                loadedPayload = try await MusicSourceLibrary.shared.catalogSearch(
+                    keyword, kind: requestedKind, limit: 60, order: order, api: model.api
                 )
             } else {
                 loadedPayload = libraryPayload(
@@ -73,7 +71,7 @@ private final class DesktopSearchStore {
             try Task.checkCancellation()
             guard activeSearchID == searchID else { return }
             if requestedSource == .catalog {
-                resultCache.insert(loadedPayload, for: keyword, kind: requestedKind)
+                resultCache.insert(loadedPayload, for: keyword, kind: requestedKind, order: order)
             }
             payload = loadedPayload
         } catch is CancellationError {
@@ -166,7 +164,6 @@ private final class DesktopSearchStore {
 }
 
 private enum DesktopSearchSource: Hashable {
-    case plugin(String)
     case catalog
     case library
 }
@@ -183,52 +180,48 @@ struct DesktopSearchView: View {
         @Bindable var store = store
 
         VStack(spacing: 0) {
-            if case .plugin(let id) = store.source {
-                MusicSourceSearchResults(packageID: id, query: store.query, player: model.player)
-            } else {
-                if !store.query.isEmpty {
-                    Picker("ui.desktop.search.type", selection: $store.kind) {
-                        ForEach(availableSearchKinds) { kind in
-                            Text(kind.title).tag(kind)
-                        }
+            if !store.query.isEmpty {
+                Picker("ui.desktop.search.type", selection: $store.kind) {
+                    ForEach(availableSearchKinds) { kind in
+                        Text(kind.title).tag(kind)
                     }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(maxWidth: 520)
-                    .padding(.horizontal, 34)
-                    .padding(.top, 18)
-                    .padding(.bottom, 16)
-                    .transition(.move(edge: .top).combined(with: .opacity))
                 }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: 520)
+                .padding(.horizontal, 34)
+                .padding(.top, 18)
+                .padding(.bottom, 16)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
 
-                Divider()
+            Divider()
 
-                ScrollView {
-                    Group {
-                        if let error = store.errorMessage {
-                            ContentUnavailableView(
-                                "ui.desktop.search.failed",
-                                systemImage: "exclamationmark.magnifyingglass",
-                                description: Text(error)
-                            )
+            ScrollView {
+                Group {
+                    if let error = store.errorMessage {
+                        ContentUnavailableView(
+                            "ui.desktop.search.failed",
+                            systemImage: "exclamationmark.magnifyingglass",
+                            description: Text(error)
+                        )
+                        .frame(maxWidth: .infinity, minHeight: 320)
+                    } else if let payload = store.payload {
+                        results(payload)
+                    } else if store.isSearching {
+                        Color.clear
                             .frame(maxWidth: .infinity, minHeight: 320)
-                        } else if let payload = store.payload {
-                            results(payload)
-                        } else if store.isSearching {
-                            Color.clear
-                                .frame(maxWidth: .infinity, minHeight: 320)
-                        } else {
-                            ContentUnavailableView(
-                                "ui.desktop.search.empty.title",
-                                systemImage: "magnifyingglass",
-                                description: Text("ui.desktop.search.empty.message")
-                            )
-                            .frame(maxWidth: .infinity, minHeight: 320)
-                        }
+                    } else {
+                        ContentUnavailableView(
+                            "ui.desktop.search.empty.title",
+                            systemImage: "magnifyingglass",
+                            description: Text("ui.desktop.search.empty.message")
+                        )
+                        .frame(maxWidth: .infinity, minHeight: 320)
                     }
-                    .padding(.horizontal, 34)
-                    .padding(.vertical, 24)
                 }
+                .padding(.horizontal, 34)
+                .padding(.vertical, 24)
             }
         }
         .desktopLoadingStatus(
@@ -243,21 +236,9 @@ struct DesktopSearchView: View {
             }
         }
         .onSubmit(of: .search) { Task { await store.search(using: model) } }
-        .toolbar {
-            if !model.ui.isNowPlayingPresented {
-                ToolbarItem(placement: .primaryAction) {
-                    Picker("ui.desktop.search.scope", selection: $store.source) {
-                        Text("ui.common.netease_cloud_music").tag(DesktopSearchSource.catalog)
-                        Text("ui.navigation.library").tag(DesktopSearchSource.library)
-                        ForEach(MusicSourceLibrary.shared.enabled) { Text($0.manifest.name).tag(DesktopSearchSource.plugin($0.id)) }
-                    }
-                    .pickerStyle(.menu)
-                    .labelsHidden()
-                }
-            }
-        }
-        .onChange(of: MusicSourceLibrary.shared.enabled.map(\.id)) { _, ids in
-            if case .plugin(let id) = store.source, !ids.contains(id) { store.source = .catalog }
+        .searchScopes($store.source) {
+            Text("ui.search.music_catalog").tag(DesktopSearchSource.catalog)
+            Text("ui.navigation.library").tag(DesktopSearchSource.library)
         }
         .task(id: "\(model.settings.searchSuggestionsEnabled):\(store.source):\(store.query)") {
             await store.loadSuggestions(using: model)
@@ -281,8 +262,8 @@ struct DesktopSearchView: View {
         }
     }
 
-    private var searchRequestID: String {
-        "\(store.source)-\(store.kind.rawValue)-\(store.query)"
+    private var searchRequestID: [String] {
+        [String(describing: store.source), String(store.kind.rawValue), store.query] + MusicSourceLibrary.shared.searchOrder.ids
     }
 
     @ViewBuilder
@@ -295,12 +276,18 @@ struct DesktopSearchView: View {
             } else {
                 LazyVStack(spacing: 2) {
                     ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
-                        DesktopTrackRow(
-                            song: song,
-                            index: index,
-                            songs: songs,
-                            showsArtwork: true
-                        )
+                        if let ref = song.musicSource {
+                            MusicSourceSongRow(song: song, reference: ref) {
+                                Task { await model.player.play(song, in: songs) }
+                            }
+                        } else {
+                            DesktopTrackRow(
+                                song: song,
+                                index: index,
+                                songs: songs,
+                                showsArtwork: true
+                            )
+                        }
                     }
                 }
             }

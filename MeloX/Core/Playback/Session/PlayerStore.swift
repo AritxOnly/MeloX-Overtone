@@ -242,6 +242,9 @@ final class PlayerStore {
     private var playbackRecoveryAttempts = 0
 
     @ObservationIgnored
+    private var playbackRoute = MusicPlaybackRoute()
+
+    @ObservationIgnored
     private var currentPlaybackSource: PlaybackSource?
 
     @ObservationIgnored
@@ -1193,13 +1196,16 @@ final class PlayerStore {
         autoplay: Bool,
         startAt: TimeInterval = 0,
         reportsToRoom: Bool = false,
-        queueChanged: Bool = false
+        queueChanged: Bool = false,
+        recoveringFrom: Error? = nil
     ) async {
         guard let song = playbackQueue.currentSong else { return }
         let formerSongID = currentSong?.id
         if song.id != formerSongID {
             playbackRecoveryAttempts = 0
         }
+        if recoveringFrom == nil { playbackRoute = MusicPlaybackRoute() }
+        let route = playbackRoute
         cancelAutoMixPreparation()
         loadGeneration += 1
         let generation = loadGeneration
@@ -1252,17 +1258,22 @@ final class PlayerStore {
         }
 
         do {
-            let source: PlaybackSource
-            if let ref = song.musicSource {
-                source = try await MusicSourceLibrary.shared.resolve(ref)
-            } else if LocalMusicLibrary.identifiers.contains(song.id) {
-                source = try await LocalMusicLibrary.shared.source(for: song.id)
-            } else {
-                source = try await playbackSourceRetryingTransientFailure(
-                    for: song,
-                    cachedDetailedSong: cachedDetailedSong,
-                    generation: generation
-                )
+            let routingSong = song.isrc == nil ? (cachedDetailedSong ?? song) : song
+            let source = try await route.resolve(
+                routingSong, api: api, recoveringFrom: recoveringFrom,
+                isCurrent: { generation == self.loadGeneration }
+            ) {
+                if let ref = song.musicSource {
+                    return try await MusicSourceLibrary.shared.resolve(ref)
+                } else if LocalMusicLibrary.identifiers.contains(song.id) {
+                    return try await LocalMusicLibrary.shared.source(for: song.id)
+                } else {
+                    return try await playbackSourceRetryingTransientFailure(
+                        for: song,
+                        cachedDetailedSong: cachedDetailedSong,
+                        generation: generation
+                    )
+                }
             }
             guard generation == loadGeneration, currentSong?.id == song.id else { return }
             isResolvingSource = false
@@ -1373,6 +1384,8 @@ final class PlayerStore {
 
         if let playbackError = error as? AudioPlaybackError,
            case .itemFailed = playbackError,
+           !playbackRoute.usedAlternative,
+           currentSong?.musicSource == nil, currentSong?.id ?? 0 > 0,
            playbackRecoveryAttempts < 2,
            let currentSong {
             let generation = loadGeneration
@@ -1385,6 +1398,12 @@ final class PlayerStore {
                 autoplay: shouldAutoplay,
                 startAt: resumePosition
             )
+            return
+        }
+
+        if let playbackError = error as? AudioPlaybackError, case .itemFailed = playbackError,
+           let song = currentSong, playbackRoute.canRecover(song) {
+            await loadCurrentSong(autoplay: currentLoadShouldAutoplay, startAt: estimatedProgress(), recoveringFrom: error)
             return
         }
 
@@ -1475,8 +1494,11 @@ final class PlayerStore {
             }
         }
         engine.onFailure = { [weak self] error in
+            guard let self else { return }
+            let generation = self.loadGeneration
             Task { @MainActor in
-                await self?.handleEngineFailure(error)
+                guard generation == self.loadGeneration else { return }
+                await self.handleEngineFailure(error)
             }
         }
         engine.onInterruptionBegan = { [weak self] event in
@@ -2003,7 +2025,7 @@ final class PlayerStore {
                 ? queue[$0]
                 : nil
         }
-        if let nextSong, prefetchedSongID != nextSong.id, !api.isCellularData,
+        if let nextSong, nextSong.id > 0, prefetchedSongID != nextSong.id, !api.isCellularData,
            !nextSong.isPodcastProgram, !downloads.contains(songID: nextSong.id) {
             sourcePrefetch?.cancel()
             prefetchedSongID = nextSong.id
@@ -2016,7 +2038,7 @@ final class PlayerStore {
                   duration - estimatedProgress() <= (api.isCellularData ? 45 : 90) else { return }
         }
         if !isAutoMixEnabled {
-            guard let currentSong, let nextSong,
+            guard let currentSong, let nextSong, nextSong.id > 0,
                   !currentSong.isPodcastProgram, !nextSong.isPodcastProgram else { return }
             gaplessPreparation = Task { @MainActor [weak self] in
                 guard let self else { return }
@@ -2100,6 +2122,7 @@ final class PlayerStore {
             generation: generation
         )
         resetBeatAnalysis()
+        playbackRoute = MusicPlaybackRoute()
         currentPlaybackSource = context.source
         effectivePlaybackQuality = context.source.quality
         isUsingDownloadedSource =

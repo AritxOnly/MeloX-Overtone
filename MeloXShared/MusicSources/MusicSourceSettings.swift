@@ -10,6 +10,10 @@ struct MusicSourceSettingsSection: View {
 
     var body: some View {
         Section("ui.sources.title") {
+            Picker("ui.sources.default", selection: Binding(get: { library.preferredID }, set: library.setPreferred)) {
+                Text("ui.common.netease_cloud_music").tag(MusicSourceOrder.netease)
+                ForEach(library.enabled) { Text(verbatim: $0.manifest.name).tag($0.id) }
+            }
             ForEach(library.packages) { package in
                 HStack {
                     Toggle(package.manifest.name, isOn: Binding(
