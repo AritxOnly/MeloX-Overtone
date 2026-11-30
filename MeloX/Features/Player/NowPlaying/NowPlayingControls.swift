@@ -16,6 +16,7 @@ private struct PlaybackSlider: View {
 }
 
 struct NowPlayingProgressControl: View {
+    @State private var scrub = PlaybackScrub()
     @Environment(PlayerStore.self) private var player
 
     let song: Song
@@ -24,27 +25,25 @@ struct NowPlayingProgressControl: View {
     var body: some View {
         VStack(spacing: 2) {
             PlaybackSlider(
-                value: Binding(
-                    get: { min(player.progress, progressMaximum) },
-                    set: { player.seek(to: $0) }
-                ),
-                maximum: progressMaximum
+                value: scrub.binding(for: player, maximum: progressMaximum),
+                maximum: progressMaximum,
+                onEditingChanged: { scrub.editing($0, player: player) }
             )
             .accessibilityLabel("ui.player.progress")
             .accessibilityValue(
                 L10n.format(
                     "ui.player.progress_accessibility",
-                    formatTime(player.progress),
+                    formatTime(scrub.position(for: player)),
                     formatTime(progressMaximum)
                 )
             )
 
             HStack {
-                Text(formatTime(player.progress))
+                Text(formatTime(scrub.position(for: player)))
 
                 Spacer()
 
-                Text("−\(formatTime(max(player.duration - player.progress, 0)))")
+                Text("−\(formatTime(max(player.duration - scrub.position(for: player), 0)))")
             }
             .overlay {
                 Group {

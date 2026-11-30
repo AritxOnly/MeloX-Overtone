@@ -5,8 +5,7 @@ struct ExploreView: View {
     @Environment(NeteaseAPI.self) private var api
     @Environment(AppSettings.self) private var settings
 
-    let showsNavigationTitle: Bool
-    let navigationTitle: String
+    var showsNavigationTitle = true
 
     @State private var isCategoryBarPinned = false
     @State private var category = "推荐歌单"
@@ -33,19 +32,11 @@ struct ExploreView: View {
         Array(playlists.prefix(featuredMetrics.featuredCount))
     }
 
-    init(
-        showsNavigationTitle: Bool = true,
-        navigationTitle: String = L10n.string("ui.navigation.discover")
-    ) {
-        self.showsNavigationTitle = showsNavigationTitle
-        self.navigationTitle = navigationTitle
-    }
-
     @ViewBuilder
     var body: some View {
         if showsNavigationTitle {
             content
-                .navigationTitle(navigationTitle)
+                .navigationTitle("ui.navigation.discover")
         } else {
             content
         }

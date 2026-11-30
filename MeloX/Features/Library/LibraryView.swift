@@ -81,13 +81,17 @@ struct LibraryView: View {
 private struct LibraryCategoryView: View {
     let section: LibraryPage
     @Environment(LibraryStore.self) private var library
+    @Environment(PlayerStore.self) private var player
+    @Environment(LyricsStore.self) private var lyrics
     @Environment(DownloadStore.self) private var downloads
     @State private var showsLogin = false
     @State private var searchQuery = ""
 
     var body: some View {
         Group {
-            if section == .downloads {
+            if section == .localMusic {
+                LocalMusicView(player: player, lyrics: lyrics, query: searchQuery)
+            } else if section == .downloads {
                 LibraryDownloadsView(searchQuery: searchQuery)
             } else if [.songs, .albums, .artists].contains(section), library.hasMoreFavoriteSongs, library.phase == .loading {
                 ProgressView("ui.library.loading")
@@ -110,7 +114,7 @@ private struct LibraryCategoryView: View {
         .navigationTitle(section.title)
         .navigationBarTitleDisplayMode(section == .albums ? .inline : .large)
         .librarySearchable(text: $searchQuery, prompt: searchPrompt,
-                           isEnabled: section == .downloads || library.isLoggedIn || hasLocalMusic)
+                           isEnabled: section == .localMusic || section == .downloads || library.isLoggedIn || hasLocalMusic)
         .sheet(isPresented: $showsLogin) {
             NavigationStack { NeteaseLoginView() }
         }
@@ -166,6 +170,8 @@ private struct LibraryCategoryView: View {
                 LibraryAlbumsView(searchQuery: searchQuery)
             case .podcasts:
                 SubscribedPodcastsView(searchQuery: searchQuery)
+            case .localMusic:
+                LocalMusicView(player: player, lyrics: lyrics, query: searchQuery)
             case .downloads:
                 LibraryDownloadsView(searchQuery: searchQuery)
             case .cloud:
@@ -186,6 +192,8 @@ private struct LibraryCategoryView: View {
             L10n.string("ui.library.albums.search")
         case .podcasts:
             L10n.string("ui.library.search.subscribed_podcasts")
+        case .localMusic:
+            L10n.string("ui.library.search.songs")
         case .downloads:
             AppFeatureAvailability.downloads
                 ? L10n.string("ui.library.search.downloads")

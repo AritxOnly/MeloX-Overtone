@@ -35,6 +35,7 @@ enum LibraryPage: String, CaseIterable, Identifiable {
     case artists
     case albums
     case songs
+    case localMusic
     case downloads
     case podcasts
     case cloud
@@ -54,6 +55,7 @@ enum LibraryPage: String, CaseIterable, Identifiable {
         case .artists: L10n.string("ui.library.artists.title")
         case .albums: L10n.string("ui.common.albums")
         case .podcasts: L10n.string("ui.navigation.podcasts")
+        case .localMusic: L10n.string("ui.local_music.title")
         case .downloads: L10n.string("ui.navigation.downloads")
         case .cloud: L10n.string("ui.navigation.cloud")
         }
@@ -66,6 +68,7 @@ enum LibraryPage: String, CaseIterable, Identifiable {
         case .artists: "music.mic"
         case .albums: "square.stack"
         case .podcasts: "mic"
+        case .localMusic: "folder"
         case .downloads: "arrow.down.circle"
         case .cloud: "icloud"
         }

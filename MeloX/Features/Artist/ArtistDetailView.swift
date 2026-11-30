@@ -6,13 +6,11 @@ struct ArtistDetailView: View {
     @Environment(NeteaseAPI.self) private var api
     @Environment(PlayerStore.self) private var player
     @Environment(LibraryStore.self) private var library
+    @Environment(\.colorScheme) private var systemColorScheme
+    @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
 
-    @Environment(\.colorScheme) private var colorScheme
-    @State private var artworkAssets: ArtworkDetailAssets?
-    @State private var showsInformation = false
-    @State private var showsAllSongs = false
-    @State private var showsBarTitle = false
     @State private var artist: Artist?
+    @State private var headInfo: ArtistHeadInfo?
     @State private var isFollowed = false
     @State private var isChangingFollowState = false
     @State private var followError: String?
@@ -20,20 +18,56 @@ struct ArtistDetailView: View {
     @State private var albums: [Album] = []
     @State private var phase: LoadingPhase = .loading
     @State private var reloadToken = 0
+    @State private var artworkPalette: ArtworkDetailPalette?
+    @State private var blurredBackdropImage: CGImage?
+    @State private var showsArtistInfo = false
 
     var body: some View {
         Group {
             switch phase {
             case .loading where artist == nil:
                 ProgressView("ui.artist.loading")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed(let message) where artist == nil:
                 ConnectionUnavailableView(message: message) {
                     reloadToken += 1
                 }
             default:
                 if let artist {
-                    content(artist)
+                    ArtistDetailContent(
+                        artist: artist,
+                        heroArtworkURL: heroArtworkURL,
+                        songs: songs,
+                        albums: albums,
+                        palette: resolvedPalette,
+                        blurredBackdropImage: blurredBackdropImage,
+                        isFollowed: isFollowed,
+                        isChangingFollowState: isChangingFollowState,
+                        canFollow: library.isLoggedIn,
+                        isPlayingArtist: isPlayingArtist,
+                        onShowInfo: { showsArtistInfo = true },
+                        onPlay: handlePlayTap,
+                        onToggleFollow: {
+                            Task { await toggleFollow(artist) }
+                        },
+                        onRefresh: { await load() }
+                    )
                 }
+            }
+        }
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbarColorScheme(interfaceColorScheme, for: .navigationBar, .tabBar)
+        .toolbar {
+            if let artist {
+                artistToolbar(for: artist)
+            }
+        }
+        .environment(\.colorScheme, interfaceColorScheme)
+        .sheet(isPresented: $showsArtistInfo) {
+            if let artist {
+                ArtistInfoSheet(artist: artist, headInfo: headInfo)
             }
         }
         .alert("ui.desktop.artist.follow_failed", isPresented: Binding(
@@ -41,244 +75,111 @@ struct ArtistDetailView: View {
             set: { if !$0 { followError = nil } }
         )) {
             Button("ui.common.ok", role: .cancel) { followError = nil }
-        } message: { Text(followError ?? "") }
-        .navigationTitle(showsBarTitle ? artist?.name ?? "" : "")
-        .toolbarBackground(.hidden, for: .navigationBar)
-        .toolbar {
-            if let artist {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    if let url = URL(string: "https://music.163.com/artist?id=\(artist.id)") {
-                        ShareLink(item: url) {
-                            Label("ui.common.share", systemImage: "square.and.arrow.up")
-                        }
-                        .tint(.primary)
-                    }
-                    Menu {
-                        Button("ui.player.shuffle", systemImage: "shuffle") {
-                            Task { await player.playAll(songs, shuffled: true, sourceID: artist.id) }
-                        }
-                        .disabled(songs.isEmpty)
-                        Button(followTitle, systemImage: isFollowed ? "star.slash" : "star") {
-                            Task { await toggleFollow(artist) }
-                        }
-                        .disabled(!library.isLoggedIn || isChangingFollowState)
-                    } label: {
-                        Label("ui.common.more", systemImage: "ellipsis")
-                    }
-                    .tint(.primary)
-                }
-            }
+        } message: {
+            Text(followError ?? "")
         }
-        .sheet(isPresented: $showsInformation) {
-            if let artist {
-                NavigationStack {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 12) {
-                            if !artist.aliases.isEmpty {
-                                Text(L10n.joined(artist.aliases, separatorKey: "ui.common.artist_separator"))
-                                    .foregroundStyle(.secondary)
-                            }
-                            if let biography = artist.biography { Text(biography) }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(20)
-                    }
-                    .navigationTitle(artist.name)
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("ui.common.close") { showsInformation = false }
-                                .tint(.primary)
-                        }
-                    }
-                }
-                .presentationDetents([.medium, .large])
-            }
-        }
-        .navigationDestination(isPresented: $showsAllSongs) {
-            List(songs) { song in
-                songRow(song).songSwipeActions(song)
-            }
-            .listStyle(.plain)
-            .navigationTitle("ui.artist.song_chart")
-            .visibleDetailNavigationBar()
-        }
-        .task(id: artist?.artworkURL) {
-            guard let url = artist?.artworkURL else { artworkAssets = nil; return }
-            if let cached = ArtworkAccentColorProvider.cachedDetailAssets(for: url) {
-                artworkAssets = cached
-            } else {
-                let assets = await ArtworkAccentColorProvider.shared.detailAssets(for: url)
-                if !Task.isCancelled { artworkAssets = assets }
-            }
-        }
-        .navigationBarTitleDisplayMode(.inline)
         .task(id: reloadToken) {
             guard artist == nil else { return }
             await load()
         }
-    }
-
-    private func content(_ artist: Artist) -> some View {
-        GeometryReader { geometry in
-            let width = geometry.size.width
-            let height = min(width * 1.22, max(300, geometry.size.height * 0.78), 620)
-            ZStack {
-                MusicCollectionArtworkBackdrop(blurredArtworkImage: artworkAssets?.blurredBackdropImage,
-                                               palette: palette)
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 30) {
-                        hero(artist, width: width, height: height)
-                        if !songs.isEmpty { chart }
-                        if !albums.isEmpty { albumShelf(width: width) }
-                    }
-                    .padding(.bottom, 24)
-                }
-                .onScrollGeometryChange(for: Bool.self) {
-                    $0.contentOffset.y + $0.contentInsets.top > height - 90
-                } action: { _, scrolled in
-                    showsBarTitle = scrolled
-                }
-            }
+        .task(id: heroArtworkURL) {
+            await loadArtworkAssets()
         }
-        .ignoresSafeArea(.container, edges: .top)
     }
 
-    private var palette: ArtworkDetailPalette {
-        artworkAssets?.palette.collectionPalette(for: colorScheme)
-            ?? .fallback(prefersDarkAppearance: colorScheme == .dark)
+    private var heroArtworkURL: URL? {
+        headInfo?.avatarURL
+            ?? headInfo?.heroArtworkURL
+            ?? artist?.artworkURL
+            ?? artist?.heroArtworkURL
     }
 
-    private var followTitle: String {
-        L10n.string(isFollowed ? "ui.desktop.artist.following" : "ui.desktop.artist.follow")
+    private var resolvedPalette: ArtworkDetailPalette {
+        artworkPalette?.collectionPalette(for: systemColorScheme)
+            ?? .fallback(prefersDarkAppearance: systemColorScheme == .dark)
     }
 
-    private func hero(_ artist: Artist, width: CGFloat, height: CGFloat) -> some View {
-        VStack(spacing: 16) {
-            Spacer(minLength: 80)
-            Text(artist.name)
-                .font(.largeTitle.bold())
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 20)
-                .accessibilityAddTraits(.isHeader)
-            HStack(spacing: 24) {
-                Button {
-                    showsInformation = true
-                } label: {
-                    Image(systemName: "info")
-                        .frame(width: 48, height: 48)
-                        .background(.primary.opacity(0.12), in: .circle)
+    private var interfaceColorScheme: ColorScheme {
+        artist == nil ? systemColorScheme : resolvedPalette.colorScheme
+    }
+
+    private var artworkTransitionAnimation: Animation? {
+        accessibilityReduceMotion ? nil : .easeOut(duration: 0.20)
+    }
+
+    private var isPlayingArtist: Bool {
+        guard player.isPlaying, let current = player.currentSong else {
+            return false
+        }
+        return songs.contains(where: { $0.id == current.id })
+    }
+
+    @ToolbarContentBuilder
+    private func artistToolbar(for artist: Artist) -> some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            if let shareURL = URL(string: "https://music.163.com/artist?id=\(artist.id)") {
+                ShareLink(item: shareURL) {
+                    MusicToolbarSymbol(systemName: "square.and.arrow.up")
                 }
-                .disabled(artist.aliases.isEmpty && artist.biography?.isEmpty != false)
-                .accessibilityLabel("ui.artist.information")
+                .accessibilityLabel("ui.artist.share")
+            }
 
+            Menu {
                 Button {
-                    Task { await player.playAll(songs, sourceID: artist.id) }
+                    showsArtistInfo = true
                 } label: {
-                    Image(systemName: "play.fill")
-                        .font(.system(size: 32))
-                        .foregroundStyle(palette.backgroundColor)
-                        .frame(width: 72, height: 72)
-                        .background(.primary, in: .circle)
+                    Label("ui.artist.info.title", systemImage: "info.circle")
                 }
-                .disabled(songs.isEmpty)
-                .accessibilityLabel("ui.artist.play_popular_songs")
 
                 Button {
                     Task { await toggleFollow(artist) }
                 } label: {
-                    Image(systemName: isFollowed ? "star.fill" : "star")
-                        .frame(width: 48, height: 48)
-                        .background(.primary.opacity(0.12), in: .circle)
+                    Label(
+                        isFollowed
+                            ? L10n.string("ui.desktop.artist.following")
+                            : L10n.string("ui.desktop.artist.follow"),
+                        systemImage: isFollowed ? "star.fill" : "star"
+                    )
                 }
-                .disabled(!library.isLoggedIn || isChangingFollowState)
-                .accessibilityLabel(followTitle)
-            }
-            .font(.title2.weight(.semibold))
-            .buttonStyle(.plain)
-        }
-        .frame(maxWidth: .infinity, minHeight: height)
-        .padding(.bottom, 8)
-        .background(alignment: .top) {
-            if artist.artworkURL != nil {
-                ImmersiveCollectionArtwork(url: artist.artworkURL, width: width, height: height)
-            }
-        }
-    }
+                .disabled(isChangingFollowState || !library.isLoggedIn)
 
-    private var chart: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Button {
-                showsAllSongs = true
+                Divider()
+
+                Button {
+                    Task { await player.playAll(songs, sourceID: artist.id) }
+                } label: {
+                    Label("ui.artist.play_popular_songs", systemImage: "play.fill")
+                }
+                .disabled(songs.isEmpty)
+
+                Button {
+                    Task { await player.playAll(songs, shuffled: true, sourceID: artist.id) }
+                } label: {
+                    Label("ui.player.shuffle", systemImage: "shuffle")
+                }
+                .disabled(songs.isEmpty)
+
+                Divider()
+
+                Button {
+                    Task { await load() }
+                } label: {
+                    Label("ui.common.refresh", systemImage: "arrow.clockwise")
+                }
             } label: {
-                HStack(spacing: 6) {
-                    Text("ui.artist.song_chart")
-                    Image(systemName: "chevron.right").font(.headline)
-                }
-                .font(.title3.bold())
+                MusicToolbarSymbol(systemName: "ellipsis")
             }
-            .buttonStyle(.plain)
-            VStack(spacing: 0) {
-                ForEach(songs.prefix(5)) { song in
-                    songRow(song)
-                    if song.id != songs.prefix(5).last?.id {
-                        Divider().padding(.leading, 60)
-                    }
-                }
-            }
+            .accessibilityLabel("ui.common.more")
         }
-        .padding(.horizontal, 20)
+        .sharedBackgroundVisibility(.visible)
     }
 
-    private func songRow(_ song: Song) -> some View {
-        let album = albums.first { $0.id == song.album?.id }
-        let metadata = [song.album?.name, releaseYear(for: album ?? song.album)].compactMap { $0 }
-        return TrackRowView(song: song, showsArtwork: true,
-                            subtitleOverride: metadata.isEmpty ? nil : L10n.joined(metadata, separatorKey: "ui.common.metadata_separator")) {
-            Task { await player.play(song, in: songs, sourceID: id) }
+    private func handlePlayTap() {
+        if isPlayingArtist {
+            player.togglePlayback()
+        } else if let artist {
+            Task { await player.playAll(songs, sourceID: artist.id) }
         }
-        .frame(minHeight: 55)
-        .overlay(alignment: .leading) {
-            if library.contains(song: song) {
-                Image(systemName: "star.fill")
-                    .font(.system(size: 9))
-                    .foregroundStyle(.secondary)
-                    .offset(x: -14)
-                    .accessibilityHidden(true)
-            }
-        }
-    }
-
-    private func albumShelf(width: CGFloat) -> some View {
-        let size = min(width * 0.4, 210)
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("ui.common.albums")
-                .font(.title3.bold())
-                .padding(.horizontal, 20)
-            ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: 12) {
-                    ForEach(albums) { album in
-                        let route = MusicRoute.album(album)
-                        NavigationLink(value: route) {
-                            MediaCardView(title: album.name, subtitle: releaseYear(for: album) ?? album.type,
-                                          artworkURL: album.artworkURL, artworkSize: size)
-                                .frame(width: size)
-                        }
-                        .buttonStyle(.plain)
-                        .musicMatchedTransitionSource(for: route)
-                    }
-                }
-                .scrollTargetLayout()
-            }
-            .contentMargins(.horizontal, 20, for: .scrollContent)
-            .scrollTargetBehavior(.viewAligned)
-            .scrollIndicators(.hidden)
-        }
-    }
-
-    private func releaseYear(for album: Album?) -> String? {
-        guard let milliseconds = album?.publishTime, milliseconds > 0 else { return nil }
-        let year = Calendar(identifier: .gregorian).component(.year, from: Date(timeIntervalSince1970: milliseconds / 1000))
-        return L10n.format("ui.common.year", year)
     }
 
     private func toggleFollow(_ artist: Artist) async {
@@ -296,17 +197,47 @@ struct ArtistDetailView: View {
     }
 
     private func load() async {
-        phase = .loading
+        if artist == nil {
+            phase = .loading
+        }
         do {
-            (artist, songs, albums) = try await api.artist(id: id)
-            if let artist {
-                isFollowed = artist.isFollowed || library.contains(artist: artist)
-            }
+            async let artistTask = api.artist(id: id)
+            async let headInfoTask: ArtistHeadInfo? = try? api.artistHeadInfo(id: id)
+
+            let (loadedArtist, loadedSongs, loadedAlbums) = try await artistTask
+            let loadedHeadInfo = await headInfoTask
+            try Task.checkCancellation()
+
+            artist = loadedArtist
+            headInfo = loadedHeadInfo
+            songs = loadedSongs
+            albums = loadedAlbums
+            isFollowed = loadedArtist.isFollowed || library.contains(artist: loadedArtist)
             phase = .loaded
         } catch is CancellationError {
             return
         } catch {
-            phase = .failed(error.localizedDescription)
+            if artist == nil {
+                phase = .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    private func loadArtworkAssets() async {
+        guard let url = heroArtworkURL else { return }
+        if let cached = ArtworkAccentColorProvider.cachedDetailAssets(for: url) {
+            artworkPalette = cached.palette
+            blurredBackdropImage = cached.blurredBackdropImage
+            return
+        }
+        let loadedAssets = await ArtworkAccentColorProvider.shared.detailAssets(
+            for: url,
+            fallbackPrefersDarkAppearance: systemColorScheme == .dark
+        )
+        guard !Task.isCancelled else { return }
+        withAnimation(artworkTransitionAnimation) {
+            artworkPalette = loadedAssets.palette
+            blurredBackdropImage = loadedAssets.blurredBackdropImage
         }
     }
 }

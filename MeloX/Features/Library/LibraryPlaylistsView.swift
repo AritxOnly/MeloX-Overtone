@@ -1,7 +1,7 @@
 import SwiftUI
 
 private enum LibraryPlaylistSort: String, CaseIterable {
-    case name, added, lastPlayed, updated, type
+    case name, added, lastPlayed, updated, type, manual
 
     var title: LocalizedStringKey {
         switch self {
@@ -10,6 +10,7 @@ private enum LibraryPlaylistSort: String, CaseIterable {
         case .lastPlayed: "ui.library.playlists.sort.last_played"
         case .updated: "ui.library.playlists.sort.updated"
         case .type: "ui.library.playlists.sort.type"
+        case .manual: "ui.playlists.sort.manual"
         }
     }
 }
@@ -28,6 +29,7 @@ struct LibraryPlaylistsView: View {
     @State private var filter: PlaylistOwnership = .all
     @State private var lastPlayed: [Int: Double] = [:]
     @State private var showsCreation = false
+    @State private var showsOrder = false
     @State private var pendingDeletion: Playlist?
     @State private var isDeletingPlaylist = false
     @State private var operationError: String?
@@ -67,6 +69,12 @@ struct LibraryPlaylistsView: View {
         .disabled(isDeletingPlaylist)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
+                if library.favoritePlaylists.count > 1, normalizedLibrarySearchQuery(searchQuery).isEmpty {
+                    Button("ui.playlists.order.library", systemImage: "arrow.up.arrow.down") {
+                        sort = .manual
+                        showsOrder = true
+                    }
+                }
                 Button("ui.playlists.create.title", systemImage: "plus") { showsCreation = true }
                     .disabled(!library.isLoggedIn)
                     .tint(.primary)
@@ -94,6 +102,9 @@ struct LibraryPlaylistsView: View {
                 } label: { Label("ui.common.more", systemImage: "ellipsis") }
                 .tint(.primary)
             }
+        }
+        .sheet(isPresented: $showsOrder) {
+            LibraryPlaylistOrderView(api: api, library: library)
         }
         .sheet(isPresented: $showsCreation) {
             PlaylistCreationSheet { name, isPrivate in
@@ -161,6 +172,7 @@ struct LibraryPlaylistsView: View {
            candidates.contains(where: { $0.id == liked.id }), title(liked).localizedCaseInsensitiveContains(query) {
             items.append(liked)
         }
+        if sort == .manual { return items }
         return items.sorted { a, b in
             switch sort {
             case .type:
@@ -169,7 +181,7 @@ struct LibraryPlaylistsView: View {
             case .added, .updated, .lastPlayed:
                 let x = timestamp(a), y = timestamp(b)
                 if x != y { return x > y }
-            case .name: break
+            case .name, .manual: break
             }
             let order = title(a).localizedStandardCompare(title(b))
             return order == .orderedSame ? a.id < b.id : order == .orderedAscending

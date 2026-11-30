@@ -75,6 +75,8 @@ struct GeneralSettingsView: View {
                 )
             }
 
+            MusicSourceSettingsSection()
+
             Section("ui.navigation.search") {
                 Toggle("ui.settings.general.search_suggestions", isOn: $settings.searchSuggestionsEnabled)
             }
