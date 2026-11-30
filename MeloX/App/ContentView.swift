@@ -1,6 +1,12 @@
 import SwiftUI
 import UIKit
 
+private struct LyricsLoadRequest: Equatable {
+    let songID: Int?
+    let preference: LyricSourcePreference
+    let customSource: CustomLyricsSource?
+}
+
 private enum ContentSheet: String, Identifiable {
     case settings
     case login
@@ -73,7 +79,12 @@ struct ContentView: View {
                     isTabViewBottomAccessorySuppressed = $0
                 }
             )
-            .opensMusicDeepLinks(openRoute: openMusicRoute)
+            .opensMusicDeepLinks { route in
+                presentedSheet = nil
+                neteaseSharePresentation = nil
+                nowPlayingSharePresentation = nil
+                openMusicRoute(route)
+            }
             .fullScreenCover(
                 item: $playerPresentation,
                 onDismiss: finishPendingSongNavigation
@@ -152,12 +163,10 @@ struct ContentView: View {
             ) {
                 await startHeartModeOnLaunchIfNeeded()
             }
-            .task(id: player.currentSong?.id) {
-                await synchronizeLyrics()
-            }
-            .onChange(of: settings.lyricsSourcePreference) { _, _ in
-                Task { await synchronizeLyrics() }
-            }
+            .task(id: LyricsLoadRequest(
+                songID: player.currentSong?.id, preference: settings.lyricsSourcePreference,
+                customSource: settings.lyricsSourcePreference == .custom ? settings.customLyrics.selected : nil
+            )) { await synchronizeLyrics() }
             .task {
                 await floatingLyrics.monitor()
             }
@@ -397,7 +406,8 @@ struct ContentView: View {
         }
         .background {
             TabBarTapObserver(visibleTabs: visibleTabs, selectedTab: selectedTab) { tab in
-                guard #available(iOS 27.0, *), tab == .search else { return }
+                guard tab == .search else { return }
+                navigationPaths[.search] = NavigationPath()
                 searchFocusRequestToken += 1
             }
         }
@@ -513,6 +523,16 @@ struct ContentView: View {
         case .home:
             HomeRecommendedView()
                 .navigationTitle(tab.title)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        NavigationLink {
+                            MusicReleasesView()
+                                .navigationTitle("ui.desktop.artist.latest_releases")
+                        } label: {
+                            Label("ui.desktop.artist.latest_releases", systemImage: "opticaldisc")
+                        }
+                    }
+                }
         case .podcasts:
             PodcastHomeView()
         case .explore:

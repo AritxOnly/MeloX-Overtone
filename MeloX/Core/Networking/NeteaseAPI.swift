@@ -189,11 +189,12 @@ final class NeteaseAPI {
     }
 
     func artist(id: Int) async throws -> (Artist, [Song], [Album]) {
-        let detail: ArtistDetailResponse = try await client.eapi("/api/v1/artist/\(id)")
-        let albums: ArtistAlbumsResponse = try await client.eapi(
+        async let detailTask: ArtistDetailResponse = client.eapi("/api/v1/artist/\(id)")
+        async let albumsTask: ArtistAlbumsResponse = client.eapi(
             "/api/artist/albums/\(id)",
             data: ["limit": 100, "offset": 0, "total": true]
         )
+        let (detail, albums) = try await (detailTask, albumsTask)
         return (detail.artist, detail.hotSongs, albums.hotAlbums)
     }
 
@@ -754,18 +755,7 @@ final class NeteaseAPI {
         // The reference module selects weapi for this route. NetEase returns
         // HTTP 200 with an empty body to CFNetwork weapi requests, while the
         // same original route over its supported eapi transport returns JSON.
-        let response: UserPlaylistsResponse = try await client.eapi(
-            "/api/user/playlist",
-            data: [
-                "uid": userID,
-                "limit": limit,
-                "offset": 0,
-                "includeVideo": true,
-            ],
-            authenticated: true
-        )
-        try validate(responseCode: response.code)
-        return response.playlist
+        return try await userPlaylistPage(userID: userID, limit: limit, offset: 0).playlist
     }
 
     private func recentCollectionHistory<Resource: Decodable>(

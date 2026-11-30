@@ -49,9 +49,12 @@ nonisolated struct Artist: Codable, Hashable, Identifiable {
     let name: String
     let picURL: String?
     let avatarURL: String?
-    let biography: String?
     let aliases: [String]
     let isFollowed: Bool
+    let briefDesc: String?
+    let musicSize: Int?
+    let albumSize: Int?
+    let mvSize: Int?
 
     var artworkURL: URL? {
         // 与参考项目一致，歌手头像优先使用正方形的 img1v1Url。
@@ -59,10 +62,14 @@ nonisolated struct Artist: Codable, Hashable, Identifiable {
         makeArtworkURL(from: avatarURL ?? picURL)
     }
 
+    var heroArtworkURL: URL? {
+        makeArtworkURL(from: picURL ?? avatarURL, dimension: 1_200)
+    }
+
     enum CodingKeys: String, CodingKey {
         case id, name, alias, picUrl, img1v1Url
-        case biography = "briefDesc"
         case isFollowed = "followed"
+        case briefDesc, musicSize, albumSize, mvSize
     }
 
     init(
@@ -71,15 +78,22 @@ nonisolated struct Artist: Codable, Hashable, Identifiable {
         picURL: String? = nil,
         avatarURL: String? = nil,
         aliases: [String] = [],
-        isFollowed: Bool = false
+        isFollowed: Bool = false,
+        briefDesc: String? = nil,
+        musicSize: Int? = nil,
+        albumSize: Int? = nil,
+        mvSize: Int? = nil
     ) {
         self.id = id
         self.name = name
         self.picURL = picURL
         self.avatarURL = avatarURL
-        self.biography = nil
         self.aliases = aliases
         self.isFollowed = isFollowed
+        self.briefDesc = briefDesc
+        self.musicSize = musicSize
+        self.albumSize = albumSize
+        self.mvSize = mvSize
     }
 
     init(from decoder: Decoder) throws {
@@ -89,12 +103,15 @@ nonisolated struct Artist: Codable, Hashable, Identifiable {
             ?? L10n.string("ui.metadata.unknown_artist")
         picURL = try container.decodeIfPresent(String.self, forKey: .picUrl)
         avatarURL = try container.decodeIfPresent(String.self, forKey: .img1v1Url)
-        biography = try container.decodeIfPresent(String.self, forKey: .biography)
         aliases = try container.decodeIfPresent([String].self, forKey: .alias) ?? []
         isFollowed = try container.decodeIfPresent(
             Bool.self,
             forKey: .isFollowed
         ) ?? false
+        briefDesc = try container.decodeIfPresent(String.self, forKey: .briefDesc)
+        musicSize = try container.decodeIfPresent(Int.self, forKey: .musicSize)
+        albumSize = try container.decodeIfPresent(Int.self, forKey: .albumSize)
+        mvSize = try container.decodeIfPresent(Int.self, forKey: .mvSize)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -103,9 +120,12 @@ nonisolated struct Artist: Codable, Hashable, Identifiable {
         try container.encode(name, forKey: .name)
         try container.encodeIfPresent(picURL, forKey: .picUrl)
         try container.encodeIfPresent(avatarURL, forKey: .img1v1Url)
-        try container.encodeIfPresent(biography, forKey: .biography)
         try container.encode(aliases, forKey: .alias)
         try container.encode(isFollowed, forKey: .isFollowed)
+        try container.encodeIfPresent(briefDesc, forKey: .briefDesc)
+        try container.encodeIfPresent(musicSize, forKey: .musicSize)
+        try container.encodeIfPresent(albumSize, forKey: .albumSize)
+        try container.encodeIfPresent(mvSize, forKey: .mvSize)
     }
 }
 
@@ -231,6 +251,7 @@ nonisolated struct Song: Codable, Hashable, Identifiable {
     let publishTime: Double?
     let copyright: Int?
     let musicVideoID: Int?
+    let musicSource: MusicSourceTrackID?
     let podcastMetadata: PodcastPlaybackMetadata?
     let audioAvailability: SongAudioAvailability
 
@@ -253,6 +274,7 @@ nonisolated struct Song: Codable, Hashable, Identifiable {
         case popularity = "pop"
         case publishTime, copyright
         case musicVideoID = "mv"
+        case musicSource = "_meloxMusicSource"
         case podcastMetadata = "_meloxPodcastMetadata"
     }
 
@@ -270,6 +292,7 @@ nonisolated struct Song: Codable, Hashable, Identifiable {
         publishTime: Double? = nil,
         copyright: Int? = nil,
         musicVideoID: Int? = nil,
+        musicSource: MusicSourceTrackID? = nil,
         podcastMetadata: PodcastPlaybackMetadata? = nil,
         audioAvailability: SongAudioAvailability = .unknown
     ) {
@@ -286,6 +309,7 @@ nonisolated struct Song: Codable, Hashable, Identifiable {
         self.publishTime = publishTime
         self.copyright = copyright
         self.musicVideoID = musicVideoID
+        self.musicSource = musicSource
         self.podcastMetadata = podcastMetadata
         self.audioAvailability = audioAvailability
     }
@@ -311,6 +335,7 @@ nonisolated struct Song: Codable, Hashable, Identifiable {
         publishTime = try container.decodeIfPresent(Double.self, forKey: .publishTime)
         copyright = try container.decodeIfPresent(Int.self, forKey: .copyright)
         musicVideoID = try container.decodeIfPresent(Int.self, forKey: .musicVideoID)
+        musicSource = try container.decodeIfPresent(MusicSourceTrackID.self, forKey: .musicSource)
         podcastMetadata = try container.decodeIfPresent(
             PodcastPlaybackMetadata.self,
             forKey: .podcastMetadata
@@ -337,6 +362,7 @@ nonisolated struct Song: Codable, Hashable, Identifiable {
             podcastMetadata,
             forKey: .podcastMetadata
         )
+        try container.encodeIfPresent(musicSource, forKey: .musicSource)
         try audioAvailability.encode(to: encoder)
     }
 }

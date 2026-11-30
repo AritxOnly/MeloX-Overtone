@@ -24,6 +24,7 @@ SOURCES = [
     "MeloX/Core/Storage/AppStorageLocations.swift",
     "MeloX/Core/Models/Account/AccountModels.swift",
     "MeloX/Core/Models/Music/MusicModels.swift",
+    "MeloXShared/MusicSources/MusicSourceTrackID.swift",
     "MeloX/Core/Models/Music/SongAudioAvailability.swift",
     "MeloX/Core/Models/Music/SongCollectionPage.swift",
     "MeloX/Core/Models/Podcast/PodcastModels.swift",
@@ -39,6 +40,9 @@ SOURCES = [
 HARNESS = r'''
 import Foundation
 import GRDB
+
+// The cache harness does not open security-scoped folders.
+nonisolated struct LocalMusicFolderAccess: Equatable, Sendable {}
 
 nonisolated enum L10n {
     static func string(_ key: String) -> String { key }
@@ -150,7 +154,11 @@ enum FixtureError: Error { case offline }
         let cache = PageContentCache(settings: settings, directory: directory)
         let storage = PageContentCacheStorage(directory: directory)
         let sources = PlaybackSourceCache(cookie: settings.cookie, storage: storage)
-        let source = PlaybackSource(url: URL(fileURLWithPath: "/test.flac"), bitrate: nil, format: "flac", quality: .lossless)
+        let source = PlaybackSource(url: URL(fileURLWithPath: "/test.flac"), bitrate: nil, format: "flac", quality: .lossless,
+                                    headers: ["Accept": "audio/flac"])
+        let legacyData = Data(#"{"url":"file:///test.flac","format":"flac","quality":"flac"}"#.utf8)
+        let legacySource = try JSONDecoder().decode(PlaybackSource.self, from: legacyData)
+        precondition(legacySource.headers.isEmpty && legacySource.folderAccess == nil && legacySource.quality == .lossless)
         let deadline = Date().addingTimeInterval(600)
         await sources.store(source, id: 123, quality: .lossless, expires: deadline)
         let reopenedSources = PlaybackSourceCache(cookie: settings.cookie, storage: PageContentCacheStorage(directory: directory))
