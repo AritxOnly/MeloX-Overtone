@@ -22,7 +22,7 @@
 - 增加了「一起听」的本机随机播放、单曲循环和列表循环选项（感谢 @Ranco7）
 - 增加了「混合播放」设置，开启后可同时听到音乐和其他 App 的声音（感谢 @Ranco7）
 - 再次点按「搜索」标签可返回搜索框并输入关键词。
-- 首页右上角保留个人头像，资料库右上角可新建播放列表。搜索结果可滚动到顶栏下方。
+- 首页右上角保留个人头像，资料库右上角可新建播放列表。提交搜索后，结果列表可滚动到顶栏下方。搜索发现、历史记录和输入建议沿用标准顶栏。
 - 修复播放页系统音量条上若隐若现的第二个滑块。
 - 修改了制作团队与歌手详情页的 UI，使其更贴合 Apple Music
 - 修复了快速拖动播放进度条时反复缓冲、播放卡顿的问题
@@ -52,7 +52,7 @@
 - Added a shortcut to start typing by tapping the Search tab again
 - Updated the song credits and artist pages to more closely match the design of Apple Music
 - Fixed repeated buffering and playback stutter when scrubbing quickly
-- Open your profile from Home or create a playlist from the Library toolbar. Search results scroll beneath the navigation bar.
+- Open your profile from Home or create a playlist from the Library toolbar. Submitted search results scroll beneath the navigation bar. Search discovery, recent searches, and suggestions use the standard toolbar.
 - Fixed a faint second thumb on the system volume slider in Now Playing.
 - Fixed the missing label and icon on the lyrics share button in the dark player
 - Fixed Listen Together jumping back after a track change, occasionally missing local playback commands, and replaying old commands after playlist updates (thanks to @Ranco7)
