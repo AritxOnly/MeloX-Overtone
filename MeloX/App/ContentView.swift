@@ -432,20 +432,25 @@ struct ContentView: View {
 
     private func tabNavigationStack(for tab: AppTab) -> some View {
         NavigationStack(path: navigationPathBinding(for: tab)) {
-            tabRoot(for: tab)
-                .toolbarTitleDisplayMode(.inlineLarge)
-                .modifier(TabRootNavigationBar(tab: tab))
-                .musicDestinations(in: musicNavigationNamespace)
-                .navigationDestination(for: AccountRoute.self) { route in
-                    switch route {
-                    case .home:
-                        accountHome
-                            .visibleDetailNavigationBar()
-                    case .privateMessages:
-                        NeteasePrivateMessagesView()
-                            .visibleDetailNavigationBar()
-                    }
+            let root = tabRoot(for: tab).toolbarTitleDisplayMode(.inlineLarge)
+            Group {
+                if tab == .search {
+                    root
+                } else {
+                    root.modifier(TabRootNavigationBar())
                 }
+            }
+            .musicDestinations(in: musicNavigationNamespace)
+            .navigationDestination(for: AccountRoute.self) { route in
+                switch route {
+                case .home:
+                    accountHome
+                        .visibleDetailNavigationBar()
+                case .privateMessages:
+                    NeteasePrivateMessagesView()
+                        .visibleDetailNavigationBar()
+                }
+            }
         }
     }
 
@@ -643,14 +648,11 @@ extension View {
     }
 }
 
-private struct TabRootNavigationBar: ViewModifier {
-    let tab: AppTab
+struct TabRootNavigationBar: ViewModifier {
     @State private var atTop = true
 
     func body(content: Content) -> some View {
-        if tab == .search {
-            content.visibleDetailNavigationBar()
-        } else if #available(iOS 27, *) {
+        if #available(iOS 27, *) {
             content
                 .toolbarMinimizationBehavior(.onScrollDown, for: .navigationBar)
                 .toolbarMinimizationRestoration(.atScrollEdge, for: .navigationBar)

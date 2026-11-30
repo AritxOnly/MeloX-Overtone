@@ -25,30 +25,40 @@ struct SearchView: View {
 
     var body: some View {
         Group {
-            if submitted != nil || presented || !keywords.isEmpty {
-                if keywords.isEmpty {
-                    recentList
-                } else if case .listenTogether(let value) = link {
-                    ContentUnavailableView {
-                        Label("ui.listen_together.invitation", systemImage: "person.2.wave.2")
-                    } description: {
-                        Text("ui.search.listen_together_link_recognized")
-                    } actions: {
-                        Button("ui.clipboard.view_invitation") { invitation = value }
+            if showsSubmittedResults {
+                matches
+                    .safeAreaBar(edge: .top, spacing: 0) {
+                        if link == nil { filters }
                     }
-                } else {
-                    matches
-                        .safeAreaBar(edge: .top, spacing: 0) {
-                            if submitted != nil, link == nil { filters }
-                        }
-                        .scrollEdgeEffectStyle(.automatic, for: .top)
-                }
+                    .scrollEdgeEffectStyle(.automatic, for: .top)
+                    .toolbarBackground(.automatic, for: .navigationBar)
+                    .visibleDetailNavigationBar()
             } else {
-                SearchDiscoveryView()
+                VStack(spacing: 0) {
+                    if presented || !keywords.isEmpty || submitted != nil {
+                        if keywords.isEmpty {
+                            recentList
+                        } else if case .listenTogether(let value) = link {
+                            ContentUnavailableView {
+                                Label("ui.listen_together.invitation", systemImage: "person.2.wave.2")
+                            } description: {
+                                Text("ui.search.listen_together_link_recognized")
+                            } actions: {
+                                Button("ui.clipboard.view_invitation") { invitation = value }
+                            }
+                        } else {
+                            matches
+                        }
+                    } else {
+                        SearchDiscoveryView()
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .visibleDetailNavigationBar()
+                .modifier(TabRootNavigationBar())
             }
         }
         .navigationTitle("ui.navigation.search")
-        .toolbarBackground(.automatic, for: .navigationBar)
         .searchable(text: Binding(get: { query }, set: { value in
             if value != query { submitted = nil }
             query = value
@@ -86,6 +96,12 @@ struct SearchView: View {
         } message: {
             Text(library.errorMessage ?? "")
         }
+    }
+
+    private var showsSubmittedResults: Bool {
+        guard submitted != nil, !keywords.isEmpty else { return false }
+        if case .listenTogether = link { return false }
+        return true
     }
 
     private var placement: SearchFieldPlacement {
@@ -126,11 +142,14 @@ struct SearchView: View {
 
     private var matches: some View {
         let preview = submitted == nil
+        let sourceOrder = preview || inLibrary
+            ? MusicSourceOrder(preferred: MusicSourceOrder.netease, enabled: [])
+            : MusicSourceLibrary.shared.searchOrder
         let mixedKinds: [SearchKind] = [.songs, .artists, .albums] + (preview ? [] : kinds.filter { $0 == .playlists || $0 == .podcasts })
         let request = SearchInput(query: keywords, preview: preview, library: inLibrary,
                                   kinds: (!preview ? kind : nil).map { [$0] } ?? mixedKinds,
                                   suggestions: settings.searchSuggestionsEnabled, link: link,
-                                  sourceOrder: MusicSourceLibrary.shared.searchOrder)
+                                  sourceOrder: sourceOrder)
         return SearchMatchesView(input: request, snapshot: inLibrary ? snapshot : nil,
                                  cache: $cache, row: itemRow)
             .id(request)
