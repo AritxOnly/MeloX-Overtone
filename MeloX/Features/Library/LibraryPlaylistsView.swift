@@ -28,7 +28,6 @@ struct LibraryPlaylistsView: View {
     @AppStorage("library.playlists.sort") private var sort: LibraryPlaylistSort = .type
     @State private var filter: PlaylistOwnership = .all
     @State private var lastPlayed: [Int: Double] = [:]
-    @State private var showsCreation = false
     @State private var showsOrder = false
     @State private var pendingDeletion: Playlist?
     @State private var isDeletingPlaylist = false
@@ -75,9 +74,7 @@ struct LibraryPlaylistsView: View {
                         showsOrder = true
                     }
                 }
-                Button("ui.playlists.create.title", systemImage: "plus") { showsCreation = true }
-                    .disabled(!library.isLoggedIn)
-                    .tint(.primary)
+                CreatePlaylistButton()
                 Menu {
                     filterOption(.all, "ui.library.playlists.all", "music.note.list")
                     Divider()
@@ -105,12 +102,6 @@ struct LibraryPlaylistsView: View {
         }
         .sheet(isPresented: $showsOrder) {
             LibraryPlaylistOrderView(api: api, library: library)
-        }
-        .sheet(isPresented: $showsCreation) {
-            PlaylistCreationSheet { name, isPrivate in
-                try await library.createPlaylist(name: name, isPrivate: isPrivate)
-            }
-            .presentationDetents([.medium])
         }
         .confirmationDialog("ui.playlists.delete.title", isPresented: Binding(
             get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } }

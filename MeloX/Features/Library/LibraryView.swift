@@ -58,6 +58,9 @@ struct LibraryView: View {
             .padding(.bottom, 20)
         }
         .navigationTitle("ui.navigation.library")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { CreatePlaylistButton() }
+        }
         .navigationDestination(for: LibraryPage.self) { page in
             LibraryCategoryView(section: page)
                 .visibleDetailNavigationBar()

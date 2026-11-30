@@ -1,5 +1,23 @@
 import SwiftUI
 
+struct CreatePlaylistButton: View {
+    @Environment(LibraryStore.self) private var library
+    @State private var showsCreation = false
+
+    var body: some View {
+        Button("ui.playlists.create.title", systemImage: "text.badge.plus") { showsCreation = true }
+            .labelStyle(.iconOnly)
+            .tint(.primary)
+            .disabled(!library.isLoggedIn)
+            .sheet(isPresented: $showsCreation) {
+                PlaylistCreationSheet { name, isPrivate in
+                    try await library.createPlaylist(name: name, isPrivate: isPrivate)
+                }
+                .presentationDetents([.medium])
+            }
+    }
+}
+
 struct PlaylistCreationSheet: View {
     @Environment(\.dismiss) private var dismiss
 

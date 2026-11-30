@@ -434,22 +434,7 @@ struct ContentView: View {
         NavigationStack(path: navigationPathBinding(for: tab)) {
             tabRoot(for: tab)
                 .toolbarTitleDisplayMode(.inlineLarge)
-                .modifier(TabRootNavigationBar())
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button(action: openAccount) {
-                            accountToolbarLabel
-                                .padding(2)
-                                .glassEffect(.regular.interactive(), in: .circle)
-                                .contentShape(.circle)
-                        }
-                        .offset(x: 2)
-                        .accessibilityLabel(accountToolbarAccessibilityLabel)
-                        .accessibilityIdentifier("navigation-account")
-                        .tint(.primary)
-                    }
-                    .sharedBackgroundVisibility(.hidden)
-                }
+                .modifier(TabRootNavigationBar(tab: tab))
                 .musicDestinations(in: musicNavigationNamespace)
                 .navigationDestination(for: AccountRoute.self) { route in
                     switch route {
@@ -524,14 +509,19 @@ struct ContentView: View {
             HomeRecommendedView()
                 .navigationTitle(tab.title)
                 .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        NavigationLink {
-                            MusicReleasesView()
-                                .navigationTitle("ui.desktop.artist.latest_releases")
-                        } label: {
-                            Label("ui.desktop.artist.latest_releases", systemImage: "opticaldisc")
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(action: openAccount) {
+                            accountToolbarLabel
+                                .padding(4)
+                                .glassEffect(.regular.interactive(), in: .circle)
+                                .contentShape(.circle)
                         }
+                        .offset(x: 10)
+                        .accessibilityLabel(accountToolbarAccessibilityLabel)
+                        .accessibilityIdentifier("navigation-account")
+                        .tint(.primary)
                     }
+                    .sharedBackgroundVisibility(.hidden)
                 }
         case .podcasts:
             PodcastHomeView()
@@ -654,10 +644,13 @@ extension View {
 }
 
 private struct TabRootNavigationBar: ViewModifier {
+    let tab: AppTab
     @State private var atTop = true
 
     func body(content: Content) -> some View {
-        if #available(iOS 27, *) {
+        if tab == .search {
+            content.visibleDetailNavigationBar()
+        } else if #available(iOS 27, *) {
             content
                 .toolbarMinimizationBehavior(.onScrollDown, for: .navigationBar)
                 .toolbarMinimizationRestoration(.atScrollEdge, for: .navigationBar)

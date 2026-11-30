@@ -391,7 +391,10 @@ private struct SystemVolumeSlider: View {
         })
         .background {
             VolumeViewHost(volumeView: output.volumeView)
-                .opacity(0.01)
+                // Keep the system control mounted and sized, but clip all of its pixels.
+                .frame(width: 200, height: 44)
+                .frame(width: 0, height: 0)
+                .clipped()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }

@@ -9,7 +9,6 @@ struct SearchView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(\.openMusicRoute) private var openRoute
 
-    @State private var sourceID = ""
     @State private var query = ""
     @State private var presented = false
     @State private var submitted: String?
@@ -25,14 +24,8 @@ struct SearchView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if !inLibrary, !sourceID.isEmpty {
-                MusicSourceSearchResults(packageID: sourceID, query: query, player: player)
-            } else if submitted != nil || presented || !keywords.isEmpty {
-                if submitted != nil, link == nil {
-                    filters
-                }
-
+        Group {
+            if submitted != nil || presented || !keywords.isEmpty {
                 if keywords.isEmpty {
                     recentList
                 } else if case .listenTogether(let value) = link {
@@ -45,33 +38,17 @@ struct SearchView: View {
                     }
                 } else {
                     matches
+                        .safeAreaBar(edge: .top, spacing: 0) {
+                            if submitted != nil, link == nil { filters }
+                        }
+                        .scrollEdgeEffectStyle(.automatic, for: .top)
                 }
             } else {
                 SearchDiscoveryView()
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .navigationTitle("ui.navigation.search")
-        .visibleDetailNavigationBar()
-        .toolbar {
-            if !inLibrary {
-                ToolbarItem(placement: .topBarLeading) {
-                    Menu {
-                        Picker("ui.sources.title", selection: $sourceID) {
-                            Text("ui.common.netease_cloud_music").tag("")
-                            ForEach(MusicSourceLibrary.shared.enabled) { source in
-                                Text(source.manifest.name).tag(source.id)
-                            }
-                        }
-                    } label: {
-                        Label("ui.sources.title", systemImage: "music.note.list")
-                    }
-                }
-            }
-        }
-        .onChange(of: MusicSourceLibrary.shared.enabled.map(\.id)) { _, enabledIDs in
-            if !enabledIDs.contains(sourceID) { sourceID = "" }
-        }
+        .toolbarBackground(.automatic, for: .navigationBar)
         .searchable(text: Binding(get: { query }, set: { value in
             if value != query { submitted = nil }
             query = value
@@ -152,7 +129,8 @@ struct SearchView: View {
         let mixedKinds: [SearchKind] = [.songs, .artists, .albums] + (preview ? [] : kinds.filter { $0 == .playlists || $0 == .podcasts })
         let request = SearchInput(query: keywords, preview: preview, library: inLibrary,
                                   kinds: (!preview ? kind : nil).map { [$0] } ?? mixedKinds,
-                                  suggestions: settings.searchSuggestionsEnabled, link: link)
+                                  suggestions: settings.searchSuggestionsEnabled, link: link,
+                                  sourceOrder: MusicSourceLibrary.shared.searchOrder)
         return SearchMatchesView(input: request, snapshot: inLibrary ? snapshot : nil,
                                  cache: $cache, row: itemRow)
             .id(request)
@@ -211,7 +189,7 @@ struct SearchView: View {
         submitted = text
         kind = nil
         focused = false
-        if (inLibrary || sourceID.isEmpty), link == nil { remember(.keyword(text)) }
+        if link == nil { remember(.keyword(text)) }
     }
 
     @ViewBuilder
@@ -224,12 +202,19 @@ struct SearchView: View {
             }
             .buttonStyle(.plain)
         case .song(let song):
-            TrackRowView(song: song, showsArtwork: true,
-                         subtitleOverride: L10n.string("ui.common.song") + " · " + song.artistText) {
-                remember(item)
-                Task { await player.play(song, in: queue) }
+            if let ref = song.musicSource {
+                MusicSourceSongRow(song: song, reference: ref) {
+                    remember(item)
+                    Task { await player.play(song, in: queue) }
+                }
+            } else {
+                TrackRowView(song: song, showsArtwork: true,
+                             subtitleOverride: L10n.string("ui.common.song") + " · " + song.artistText) {
+                    remember(item)
+                    Task { await player.play(song, in: queue) }
+                }
+                .songSwipeActions(song)
             }
-            .songSwipeActions(song)
         case .artist(let artist):
             mediaRow(item, route: .artist(artist.id), artwork: artist.artworkURL,
                      type: "ui.common.artist", circular: true)
@@ -277,4 +262,5 @@ struct SearchInput: Hashable {
     let kinds: [SearchKind]
     let suggestions: Bool
     let link: NeteaseMusicLink?
+    let sourceOrder: MusicSourceOrder
 }

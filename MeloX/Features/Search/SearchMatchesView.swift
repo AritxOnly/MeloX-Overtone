@@ -93,14 +93,16 @@ struct SearchMatchesView<Row: View>: View {
         var failure: Error?
         await withTaskGroup(of: (SearchKind, Result<SearchPayload, Error>).self) { group in
             for kind in input.kinds {
-                if !input.preview, let saved = cache.value(for: input.query, kind: kind) {
+                if !input.preview, let saved = cache.value(for: input.query, kind: kind, order: input.sourceOrder) {
                     payloads[kind] = saved
                     continue
                 }
                 group.addTask { @MainActor in
                     do {
-                        let payload = try await api.search(input.query, kind: kind, limit: input.preview ? 3 : 30)
-                        guard kind == .songs, let songs = payload.songs,
+                        let payload = try await MusicSourceLibrary.shared.catalogSearch(
+                            input.query, kind: kind, limit: input.preview ? 3 : 30, order: input.sourceOrder, api: api
+                        )
+                        guard kind == .songs, let songs = payload.songs, songs.first?.musicSource == nil,
                               songs.contains(where: { $0.album?.artworkURL == nil }),
                               let details = try? await api.songDetails(ids: songs.map(\.id)) else {
                             return (kind, .success(payload))
@@ -118,7 +120,7 @@ struct SearchMatchesView<Row: View>: View {
                 switch result {
                 case .success(let payload):
                     payloads[kind] = payload
-                    if !input.preview { cache.insert(payload, for: input.query, kind: kind) }
+                    if !input.preview { cache.insert(payload, for: input.query, kind: kind, order: input.sourceOrder) }
                 case .failure(let error):
                     failure = error
                 }

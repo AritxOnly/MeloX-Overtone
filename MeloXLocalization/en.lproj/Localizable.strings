@@ -2311,6 +2311,7 @@
 "ui.local_music.import" = "Import Audio Files";
 "ui.local_music.empty" = "Scan a folder to play music in place, or import audio files for an offline copy.";
 "ui.local_music.remove" = "Remove from Local Music";
+"ui.sources.default" = "Default Music Source";
 "ui.sources.title" = "Music Sources";
 "ui.sources.configure" = "Configure Source";
 "ui.sources.import" = "Import .meisource File";
