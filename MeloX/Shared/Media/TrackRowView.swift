@@ -52,8 +52,7 @@ struct TrackRowView: View {
     private var trackLabel: some View {
         HStack(spacing: 12) {
             if showsArtwork {
-                SongRowArtwork(songID: song.id, url: song.album?.artworkURL, representsCurrentEntry: representsCurrentEntry)
-                    .frame(width: playAction == nil ? 44 : 48, height: playAction == nil ? 44 : 48)
+                SongRowArtwork(songID: song.id, url: song.album?.artworkURL, size: playAction == nil ? 44 : 48, representsCurrentEntry: representsCurrentEntry)
             } else if let index {
                 if representsCurrentEntry && player.currentSong?.id == song.id {
                     SongRowWaveform().frame(width: 26)

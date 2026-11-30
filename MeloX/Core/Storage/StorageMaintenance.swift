@@ -30,10 +30,14 @@ nonisolated struct ManagedStorageUsage: Equatable, Sendable {
 }
 
 enum StorageMaintenance {
+    static let playbackCache = URLCache(memoryCapacity: 8 * 1024 * 1024,
+                                        diskCapacity: 192 * 1024 * 1024,
+                                        diskPath: "OvertonePlayback")
+
     @MainActor
     static func usage() async -> ManagedStorageUsage {
         let networkCacheBytes = Int64(
-            URLCache.shared.currentDiskUsage
+            URLCache.shared.currentDiskUsage + playbackCache.currentDiskUsage
         )
         let diskUsage = await measuredDiskUsage()
         return ManagedStorageUsage(
@@ -51,6 +55,7 @@ enum StorageMaintenance {
     @MainActor
     static func clearNetworkAndArtworkCaches() async {
         URLCache.shared.removeAllCachedResponses()
+        playbackCache.removeAllCachedResponses()
         ArtworkAccentColorProvider.clearCache()
         await PageContentCache.clear()
     }

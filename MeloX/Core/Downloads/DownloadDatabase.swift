@@ -35,10 +35,35 @@ final class DownloadDatabase {
         }
     }
 
-    func save(_ download: DownloadedSong) throws {
+    func pendingDownloads() throws -> [PendingSongDownload] {
+        try databaseQueue.read { db in
+            try Data.fetchAll(db, sql: "SELECT payload FROM pendingDownloads ORDER BY rowid")
+                .map { try JSONDecoder().decode(PendingSongDownload.self, from: $0) }
+        }
+    }
+
+    func savePending(_ jobs: [PendingSongDownload]) throws {
+        try databaseQueue.write { db in
+            for job in jobs {
+                try db.execute(sql: """
+                    INSERT INTO pendingDownloads (id, payload) VALUES (?, ?)
+                    ON CONFLICT(id) DO UPDATE SET payload = excluded.payload
+                    """, arguments: [job.id.uuidString, try JSONEncoder().encode(job)])
+            }
+        }
+    }
+
+    func removePending(_ id: UUID) throws {
+        try databaseQueue.write { db in
+            try db.execute(sql: "DELETE FROM pendingDownloads WHERE id = ?", arguments: [id.uuidString])
+        }
+    }
+
+    func save(_ download: DownloadedSong, completing id: UUID) throws {
         let record = try DownloadRecord(download: download)
         try databaseQueue.write { database in
             try record.save(database)
+            try database.execute(sql: "DELETE FROM pendingDownloads WHERE id = ?", arguments: [id.uuidString])
         }
     }
 
@@ -63,6 +88,7 @@ final class DownloadDatabase {
     func removeAllDownloads() throws {
         try databaseQueue.write { database in
             _ = try DownloadRecord.deleteAll(database)
+            try database.execute(sql: "DELETE FROM pendingDownloads")
         }
     }
 
@@ -114,6 +140,12 @@ final class DownloadDatabase {
             try database.create(table: "playbackCounts") { table in
                 table.column("songID", .integer).primaryKey()
                 table.column("playCount", .integer).notNull().defaults(to: 0)
+            }
+        }
+        migrator.registerMigration("backgroundSongDownloads") { db in
+            try db.create(table: "pendingDownloads") { table in
+                table.column("id", .text).primaryKey()
+                table.column("payload", .blob).notNull()
             }
         }
         try migrator.migrate(databaseQueue)

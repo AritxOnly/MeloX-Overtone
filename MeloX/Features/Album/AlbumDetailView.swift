@@ -17,6 +17,7 @@ struct AlbumDetailView: View {
 
     @State private var album: Album?
     @State private var songs: [Song] = []
+    @State private var collectionSongIDs = Set<Int>()
     @State private var phase: LoadingPhase = .loading
     @State private var reloadToken = 0
     @State private var isSubscribed = false
@@ -103,9 +104,9 @@ struct AlbumDetailView: View {
         .onDisappear {
             setTabViewBottomAccessorySuppressed(false)
         }
-        .onChange(of: downloadableSongIDs) { _, songIDs in
+        .onChange(of: downloadCoordinator.isSelecting ? downloadableSongIDs : []) { _, songIDs in
             guard downloadCoordinator.isSelecting else { return }
-            downloadCoordinator.retainSelection(in: Set(songIDs))
+            downloadCoordinator.retainSelection(in: songIDs)
         }
         .task(id: reloadToken) {
             guard album == nil else { return }
@@ -208,12 +209,8 @@ struct AlbumDetailView: View {
         return message
     }
 
-    private var downloadableSongIDs: [Int] {
-        guard downloadsEnabled else { return [] }
-        let unavailableSongIDs = Set(downloads.downloads.map(\.id))
-            .union(downloads.activeDownloads.keys)
-        return MusicCollectionDownloadCoordinator.songIDs(in: songs)
-            .filter { !unavailableSongIDs.contains($0) }
+    private var downloadableSongIDs: Set<Int> {
+        downloads.downloadableSongIDs(in: collectionSongIDs)
     }
 
     private func updateTabViewBottomAccessoryVisibility() {
@@ -226,8 +223,9 @@ struct AlbumDetailView: View {
     @ToolbarContentBuilder
     private var albumToolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
-            if downloadsEnabled,
-               downloadCoordinator.isPreparing {
+            if downloadsEnabled, downloads.hasActiveDownloads {
+                MusicCollectionDownloadProgress()
+            } else if downloadsEnabled, downloadCoordinator.isPreparing {
                 ProgressView()
                     .tint(.primary)
                     .accessibilityLabel(
@@ -354,8 +352,10 @@ struct AlbumDetailView: View {
     private var currentSongID: Int? {
         guard case .loaded = phase,
               let song = player.currentSong,
-              filterMusicCollectionTracks(songs, query: searchQuery)
-                .contains(where: { $0.id == song.id }) else { return nil }
+              collectionSongIDs.contains(song.id) else { return nil }
+        if searchQuery.isEmpty { return song.id }
+        guard let track = songs.first(where: { $0.id == song.id }),
+              !filterMusicCollectionTracks([track], query: searchQuery).isEmpty else { return nil }
         return song.id
     }
 
@@ -370,10 +370,11 @@ struct AlbumDetailView: View {
 
         phase = .loading
         do {
-            let (loadedAlbum, loadedSongs) = try await api.album(id: id)
+            let (loadedAlbum, loadedSongs) = try await api.album(id: id, refresh: !waitingForNavigationTransition)
             try await transitionDelay.value
             album = loadedAlbum
             songs = loadedSongs
+            collectionSongIDs = Set(loadedSongs.lazy.map(\.id).filter { $0 > 0 })
             phase = .loaded
 
             isSubscribed = library.contains(album: loadedAlbum)

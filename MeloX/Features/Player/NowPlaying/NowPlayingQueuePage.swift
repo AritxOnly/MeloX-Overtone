@@ -300,7 +300,6 @@ struct NowPlayingQueueRow: View {
             HStack(spacing: 12) {
                 SongRowArtwork(songID: entry.song.id, url: entry.song.album?.artworkURL,
                                representsCurrentEntry: entry.queueIndex == player.currentIndex)
-                .frame(width: 48, height: 48)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(entry.song.name)

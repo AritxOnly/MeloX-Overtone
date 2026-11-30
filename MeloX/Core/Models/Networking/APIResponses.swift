@@ -17,11 +17,11 @@ struct TopPlaylistsResponse: Decodable {
     let more: Bool?
 }
 
-struct PlaylistDetailResponse: Decodable {
+nonisolated struct PlaylistDetailResponse: Decodable {
     let playlist: Playlist
 }
 
-struct SongDetailResponse: Decodable {
+nonisolated struct SongDetailResponse: Decodable {
     let songs: [Song]
 }
 
@@ -56,7 +56,7 @@ struct FreeTrialInfo: Decodable {
     let end: Int?
 }
 
-struct AlbumDetailResponse: Decodable {
+nonisolated struct AlbumDetailResponse: Codable {
     let album: Album
     let songs: [Song]
 }

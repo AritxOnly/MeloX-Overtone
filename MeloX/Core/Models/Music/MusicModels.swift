@@ -367,7 +367,7 @@ nonisolated struct Song: Codable, Hashable, Identifiable {
     }
 }
 
-struct UserSummary: Codable, Hashable {
+nonisolated struct UserSummary: Codable, Hashable {
     let userID: Int
     let nickname: String
 
@@ -392,7 +392,7 @@ struct UserSummary: Codable, Hashable {
     }
 }
 
-struct TrackReference: Codable, Hashable {
+nonisolated struct TrackReference: Codable, Hashable {
     let id: Int
     var addedMilliseconds: Double? = nil
 
@@ -402,7 +402,7 @@ struct TrackReference: Codable, Hashable {
     }
 }
 
-struct Playlist: Codable, Hashable, Identifiable {
+nonisolated struct Playlist: Codable, Hashable, Identifiable {
     let id: Int
     let name: String
     var coverURLString: String?

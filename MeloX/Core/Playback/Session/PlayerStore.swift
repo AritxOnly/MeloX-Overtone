@@ -232,7 +232,9 @@ final class PlayerStore {
     var isWaitingToPlay: Bool { isLoading && currentLoadShouldAutoplay }
 
     @ObservationIgnored
-    private var gaplessPreparation: Task<Void, Never>?
+    private var sourcePrefetch: Task<Void, Never>?
+    @ObservationIgnored private var prefetchedSongID: Int?
+    @ObservationIgnored private var gaplessPreparation: Task<Void, Never>?
 
     private var currentLoadShouldAutoplay = false
 
@@ -1996,14 +1998,22 @@ final class PlayerStore {
 
     private func prepareAutoMixIfNeeded() {
         guard isPlaying, !isListenTogetherSessionActive, repeatMode != .one else { return }
-        if !isAutoMixEnabled {
-            guard gaplessPreparation == nil, duration > 0,
-                  duration - estimatedProgress() <= 45 else { return }
-        }
         let nextSong = upcomingQueueIndices.first.flatMap {
             queue.indices.contains($0)
                 ? queue[$0]
                 : nil
+        }
+        if let nextSong, prefetchedSongID != nextSong.id, !api.isCellularData,
+           !nextSong.isPodcastProgram, !downloads.contains(songID: nextSong.id) {
+            sourcePrefetch?.cancel()
+            prefetchedSongID = nextSong.id
+            sourcePrefetch = Task(priority: .utility) { [api] in
+                _ = try? await api.playbackSource(for: nextSong)
+            }
+        }
+        if !isAutoMixEnabled {
+            guard gaplessPreparation == nil, duration > 0,
+                  duration - estimatedProgress() <= (api.isCellularData ? 45 : 90) else { return }
         }
         if !isAutoMixEnabled {
             guard let currentSong, let nextSong,
@@ -2052,6 +2062,9 @@ final class PlayerStore {
         autoMixIncomingSongName = nil
         engine.cancelQueuedEntry()
         autoMixCoordinator.cancel()
+        sourcePrefetch?.cancel()
+        sourcePrefetch = nil
+        prefetchedSongID = nil
         gaplessPreparation?.cancel()
         gaplessPreparation = nil
     }

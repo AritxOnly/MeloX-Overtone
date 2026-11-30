@@ -1,16 +1,21 @@
 import Foundation
 
 enum AppFeatureAvailability {
-    /// Personal builds include downloads. The App Store distribution family disables them.
-    static let downloads: Bool = {
+    private static let isDistributionBuild: Bool = {
         #if DEBUG
-            true
+            return false
         #else
-            guard let bundleIdentifier = Bundle.main.bundleIdentifier else {
-                return false
-            }
             let distributionID = "top.aritxonly.overtone"
-            return bundleIdentifier != distributionID && !bundleIdentifier.hasPrefix(distributionID + ".")
+            guard let id = Bundle.main.bundleIdentifier else { return true }
+            return id == distributionID || id.hasPrefix(distributionID + ".")
         #endif
+    }()
+
+    static let showsLibraryDownloads = !isDistributionBuild
+
+    static let downloads: Bool = {
+        guard isDistributionBuild else { return true }
+        let setting = Bundle.main.object(forInfoDictionaryKey: "OvertoneDisableDownloads") as? String
+        return setting?.uppercased() == "NO"
     }()
 }

@@ -8,31 +8,49 @@ struct ArtworkImage: View {
     var aspectRatio: CGFloat = 1
     var placeholderSymbol = "music.note"
 
+    var rowSize: CGFloat?
+
+    @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
 
     var body: some View {
-        GeometryReader { proxy in
-            LazyImage(
-                request: imageRequest(for: proxy.size),
-                transaction: Transaction(animation: imageLoadAnimation)
-            ) { state in
-                content(image: state.image, hasError: state.error != nil)
-                    .frame(
-                        width: proxy.size.width,
-                        height: proxy.size.height
-                    )
+        Group {
+            if url == nil {
+                placeholder
+            } else if let rowSize {
+                image(for: CGSize(width: rowSize, height: rowSize))
+            } else {
+                GeometryReader { proxy in image(for: proxy.size) }
             }
-            .onDisappear(.lowerPriority)
         }
         .aspectRatio(aspectRatio, contentMode: .fit)
         .clipShape(.rect(cornerRadius: cornerRadius))
         .accessibilityHidden(true)
     }
 
-    private func imageRequest(for size: CGSize) -> ImageRequest? {
-        guard let url else { return nil }
+    private func image(for size: CGSize) -> some View {
+        LazyImage(
+            request: imageRequest(for: size),
+            transaction: Transaction(animation: imageLoadAnimation)
+        ) { state in
+            content(image: state.image, hasError: state.error != nil)
+                .frame(width: size.width, height: size.height)
+        }
+        .onDisappear(rowSize != nil ? .cancel : .lowerPriority)
+    }
 
-        var request = ImageRequest(url: url)
+    private func imageRequest(for size: CGSize) -> ImageRequest? {
+        guard let url, size.width > 0, size.height > 0 else { return nil }
+
+        let sourceURL: URL
+        if rowSize != nil {
+            let pixels = max(size.width, size.height) * displayScale
+            let dimension = max(32, Int(ceil(pixels / 32)) * 32)
+            sourceURL = ArtworkDataLoader.optimizedURL(url, preferredPixelSize: dimension)
+        } else {
+            sourceURL = url
+        }
+        var request = ImageRequest(url: sourceURL)
         request.thumbnail = ImageRequest.ThumbnailOptions(
             size: CGSize(
                 width: max(size.width, 1),
@@ -44,7 +62,7 @@ struct ArtworkImage: View {
     }
 
     private var imageLoadAnimation: Animation? {
-        accessibilityReduceMotion ? nil : .easeOut(duration: 0.18)
+        rowSize != nil || accessibilityReduceMotion ? nil : .easeOut(duration: 0.18)
     }
 
     @ViewBuilder
@@ -54,7 +72,7 @@ struct ArtworkImage: View {
                 .resizable()
                 .scaledToFill()
                 .transition(.opacity)
-        } else if hasError || url == nil {
+        } else if rowSize != nil || hasError || url == nil {
             placeholder
         } else {
             ZStack {

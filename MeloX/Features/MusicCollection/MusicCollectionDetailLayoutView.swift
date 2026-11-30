@@ -6,6 +6,8 @@ private struct MusicCollectionDetailMetricsKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
+    @Entry var collectionTrackSheet: Binding<CollectionTrackSheet?> = .constant(nil)
+
     var musicCollectionDetailMetrics: MusicCollectionDetailMetrics {
         get { self[MusicCollectionDetailMetricsKey.self] }
         set { self[MusicCollectionDetailMetricsKey.self] = newValue }
@@ -21,6 +23,7 @@ struct MusicCollectionDetailLayoutView<Header: View, Tracks: View>: View {
     @ViewBuilder let header: () -> Header
     @ViewBuilder let tracks: () -> Tracks
 
+    @State private var presentedTrackSheet: CollectionTrackSheet?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -60,6 +63,8 @@ struct MusicCollectionDetailLayoutView<Header: View, Tracks: View>: View {
             }
             .environment(\.musicCollectionDetailMetrics, metrics)
         }
+        .environment(\.collectionTrackSheet, $presentedTrackSheet)
+        .sheet(item: $presentedTrackSheet) { $0.content }
         .foregroundStyle(.primary)
     }
 

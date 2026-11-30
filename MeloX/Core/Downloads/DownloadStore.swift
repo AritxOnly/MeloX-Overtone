@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 
 nonisolated struct DownloadStorageRepairResult: Sendable {
     static let empty = DownloadStorageRepairResult(
@@ -19,15 +20,25 @@ nonisolated struct DownloadStorageRepairResult: Sendable {
 @MainActor
 @Observable
 final class DownloadStore {
-    private struct QueuedDownload {
-        let requestID: UUID
-        let song: Song
-        let quality: MusicQuality
-    }
-
     private(set) var downloads: [DownloadedSong]
+    // Song rows observe membership only. Byte progress changes on every delegate callback.
+    private var downloadedSongIDs: Set<Int>
+    private var downloadingSongIDs: Set<Int> = []
     private(set) var activeDownloads: [Int: ActiveSongDownload] = [:]
     private(set) var errorMessage: String?
+
+    private(set) var hasActiveDownloads = false
+    private(set) var completedInBatch = 0
+    private var activeFractionSum = 0.0
+    private var downloadsWithKnownLength = 0
+
+    var batchSize: Int { completedInBatch + downloadingSongIDs.count }
+
+    // Each song is one unit, including queued songs whose size is still unknown.
+    var batchFractionCompleted: Double? {
+        guard batchSize > 0, downloadsWithKnownLength > 0 || completedInBatch > 0 else { return nil }
+        return min(1, max(0, (Double(completedInBatch) + activeFractionSum) / Double(batchSize)))
+    }
 
     var activeSongs: [Int: Song] {
         activeDownloads.mapValues(\.song)
@@ -57,16 +68,13 @@ final class DownloadStore {
     private let database: DownloadDatabase?
 
     @ObservationIgnored
-    private var tasks: [Int: Task<Void, Never>] = [:]
-
-    @ObservationIgnored
-    private var requestIDs: [Int: UUID] = [:]
-
-    @ObservationIgnored
-    private var queuedDownloads: [QueuedDownload] = []
-
-    @ObservationIgnored
-    private let maximumConcurrentDownloadCount = 3
+    private var resolving: [UUID: Task<Void, Never>] = [:]
+    @ObservationIgnored private var pending: [UUID: PendingSongDownload] = [:]
+    @ObservationIgnored private var waiting: [UUID] = []
+    @ObservationIgnored private var pendingProgress: [UUID: (received: Int64, expected: Int64)] = [:]
+    @ObservationIgnored private var progressFlush: Task<Void, Never>?
+    @ObservationIgnored private var restored = false
+    @ObservationIgnored private var preparationTime: UIBackgroundTaskIdentifier = .invalid
 
     init(
         api: NeteaseAPI,
@@ -79,7 +87,7 @@ final class DownloadStore {
         self.api = api
         self.settings = settings
         self.storage = storage
-        self.transferClient = transferClient ?? DownloadTransferClient()
+        self.transferClient = transferClient ?? .shared
 
         var resolvedDatabase: DownloadDatabase?
         var resolvedDownloads: [DownloadedSong] = []
@@ -108,15 +116,38 @@ final class DownloadStore {
 
         self.database = resolvedDatabase
         downloads = resolvedDownloads
+        downloadedSongIDs = Set(resolvedDownloads.map(\.id))
         errorMessage = initialErrorMessage
+        self.transferClient.store = self
+        guard let resolvedDatabase else { return }
+        do {
+            let scope = PageContentCache.scope(for: settings.cookie)
+            for job in try resolvedDatabase.pendingDownloads() {
+                if AppFeatureAvailability.downloads, job.accountScope == scope, !contains(songID: job.song.id) {
+                    register(job)
+                } else {
+                    try resolvedDatabase.removePending(job.id)
+                }
+            }
+            Task {
+                let attached = await self.transferClient.reconnect()
+                waiting.removeAll { attached.contains($0) }
+                restored = true
+                prepareWaitingDownloads()
+            }
+        } catch { errorMessage = error.localizedDescription }
     }
 
     func contains(songID: Int) -> Bool {
-        downloads.contains { $0.id == songID }
+        downloadedSongIDs.contains(songID)
     }
 
     func isDownloading(songID: Int) -> Bool {
-        activeDownloads[songID] != nil
+        downloadingSongIDs.contains(songID)
+    }
+
+    func downloadableSongIDs(in collection: Set<Int>) -> Set<Int> {
+        collection.subtracting(downloadedSongIDs).subtracting(downloadingSongIDs)
     }
 
     func localPlaybackSource(songID: Int) -> PlaybackSource? {
@@ -144,38 +175,28 @@ final class DownloadStore {
               settings.isContentFeatureEnabled(.downloads) else {
             return
         }
-        guard database != nil else {
-            errorMessage = DownloadDatabaseError.unavailable.localizedDescription
-            return
+        guard let database else { errorMessage = DownloadDatabaseError.unavailable.localizedDescription; return }
+        var seen = downloadingSongIDs.union(downloadedSongIDs)
+        let scope = PageContentCache.scope(for: settings.cookie)
+        let jobs = songs.filter { seen.insert($0.id).inserted }.map {
+            PendingSongDownload(id: UUID(), song: $0, quality: quality, accountScope: scope)
         }
+        guard !jobs.isEmpty else { return }
+        do {
+            try database.savePending(jobs)
+            errorMessage = nil
+            for job in jobs { register(job) }
+            prepareWaitingDownloads()
+        } catch { errorMessage = error.localizedDescription }
+    }
 
-        errorMessage = nil
-
-        var enqueuedSongIDs: Set<Int> = []
-        for song in songs where enqueuedSongIDs.insert(song.id).inserted {
-            guard !contains(songID: song.id),
-                  !isDownloading(songID: song.id) else {
-                continue
-            }
-
-            let requestID = UUID()
-            requestIDs[song.id] = requestID
-            activeDownloads[song.id] = ActiveSongDownload(
-                song: song,
-                quality: quality,
-                receivedByteCount: 0,
-                expectedByteCount: nil
-            )
-            queuedDownloads.append(
-                QueuedDownload(
-                    requestID: requestID,
-                    song: song,
-                    quality: quality
-                )
-            )
-        }
-
-        startQueuedDownloadsIfNeeded()
+    private func register(_ job: PendingSongDownload) {
+        pending[job.id] = job
+        waiting.append(job.id)
+        downloadingSongIDs.insert(job.song.id)
+        if !hasActiveDownloads { hasActiveDownloads = true }
+        activeDownloads[job.song.id] = ActiveSongDownload(song: job.song, quality: job.quality,
+                                                         receivedByteCount: 0, expectedByteCount: nil)
     }
 
     func recordPlayback(_ song: Song) {
@@ -199,16 +220,13 @@ final class DownloadStore {
     }
 
     func cancel(songID: Int) {
-        queuedDownloads.removeAll { $0.song.id == songID }
-        let task = tasks[songID]
-        if let task {
-            task.cancel()
-            return
-        }
-
-        requestIDs[songID] = nil
-        activeDownloads[songID] = nil
-        startQueuedDownloadsIfNeeded()
+        guard let job = pending.values.first(where: { $0.song.id == songID }) else { return }
+        do {
+            try database?.removePending(job.id)
+            forget(job)
+            resolving[job.id]?.cancel()
+            transferClient.cancel(id: job.id)
+        } catch { errorMessage = error.localizedDescription }
     }
 
     func remove(songID: Int) {
@@ -219,6 +237,7 @@ final class DownloadStore {
             guard let database else { throw DownloadDatabaseError.unavailable }
             try database.removeDownload(songID: songID)
             downloads.remove(at: index)
+            downloadedSongIDs.remove(songID)
             try storage.removeFile(named: download.fileName)
         } catch {
             errorMessage = L10n.format("ui.error.download.delete_song_failed", error.localizedDescription)
@@ -229,6 +248,7 @@ final class DownloadStore {
         cancel(songID: songID)
         guard let index = downloads.firstIndex(where: { $0.id == songID }) else { return }
         let download = downloads.remove(at: index)
+        downloadedSongIDs.remove(songID)
 
         var failures: [String] = []
         do {
@@ -252,15 +272,20 @@ final class DownloadStore {
     }
 
     func removeAll() {
-        queuedDownloads.removeAll()
-        tasks.values.forEach { $0.cancel() }
-        tasks.removeAll()
-        requestIDs.removeAll()
-        activeDownloads.removeAll()
         do {
             guard let database else { throw DownloadDatabaseError.unavailable }
             try database.removeAllDownloads()
+            for id in pending.keys {
+                resolving[id]?.cancel()
+                transferClient.cancel(id: id)
+            }
+            pending.removeAll()
+            waiting.removeAll()
+            activeDownloads.removeAll()
+            downloadingSongIDs.removeAll()
+            resetBatchProgress()
             downloads.removeAll()
+            downloadedSongIDs.removeAll()
             try storage.removeAllFiles()
         } catch {
             errorMessage = L10n.format("ui.error.download.clear_failed", error.localizedDescription)
@@ -285,6 +310,7 @@ final class DownloadStore {
                 songIDs: missingSongIDs
             )
             if !missingDownloads.isEmpty {
+                downloadedSongIDs.subtract(missingSongIDs)
                 downloads.removeAll {
                     missingSongIDs.contains($0.id)
                 }
@@ -339,78 +365,149 @@ final class DownloadStore {
         errorMessage = nil
     }
 
-    private func download(
-        _ song: Song,
-        quality: MusicQuality,
-        requestID: UUID
-    ) async {
-        defer {
-            if requestIDs[song.id] == requestID {
-                tasks[song.id] = nil
-                requestIDs[song.id] = nil
-                activeDownloads[song.id] = nil
+    func isPending(_ id: UUID) -> Bool { pending[id] != nil }
+
+    func updateProgress(id: UUID, received: Int64, expected: Int64) {
+        guard pending[id] != nil else { return }
+        pendingProgress[id] = (received, expected)
+        guard progressFlush == nil else { return }
+        progressFlush = Task {
+            do { try await Task.sleep(for: .milliseconds(200)) }
+            catch { return }
+            for (id, counts) in pendingProgress {
+                guard let songID = pending[id]?.song.id else { continue }
+                applyProgress(songID: songID, received: counts.received, expected: counts.expected)
             }
-            startQueuedDownloadsIfNeeded()
+            pendingProgress.removeAll(keepingCapacity: true)
+            progressFlush = nil
         }
+    }
 
+    private func applyProgress(songID: Int, received: Int64, expected: Int64) {
+        guard var active = activeDownloads[songID] else { return }
+        let prior = active.fractionCompleted
+        active.receivedByteCount = received
+        active.expectedByteCount = expected > 0 ? expected : nil
+        let next = active.fractionCompleted
+        activeDownloads[songID] = active
+        if prior != next {
+            activeFractionSum += (next ?? 0) - (prior ?? 0)
+            if prior == nil { downloadsWithKnownLength += 1 }
+            if next == nil { downloadsWithKnownLength -= 1 }
+        }
+    }
+
+    private func resetBatchProgress() {
+        hasActiveDownloads = false
+        progressFlush?.cancel()
+        progressFlush = nil
+        pendingProgress.removeAll()
+        activeFractionSum = 0
+        downloadsWithKnownLength = 0
+        completedInBatch = 0
+    }
+
+    func finish(id: UUID, file: URL, response: URLResponse?) {
+        guard var job = pending[id] else { return }
         do {
-            let source = try await api.downloadSource(
-                for: song,
-                quality: quality
-            )
-            try Task.checkCancellation()
-            let transfer = try await transferClient.download(from: source.url) { [weak self] progress in
-                self?.updateProgress(
-                    progress,
-                    songID: song.id,
-                    requestID: requestID
-                )
+            if let http = response as? HTTPURLResponse, [401, 403].contains(http.statusCode),
+               !job.renewedSource {
+                job.renewedSource = true
+                job.source = nil
+                try database?.savePending([job])
+                pending[id] = job
+                pendingProgress[id] = nil
+                applyProgress(songID: job.song.id, received: 0, expected: 0)
+                if !waiting.contains(id) { waiting.append(id) }
+                prepareWaitingDownloads()
+                return
             }
-            let temporaryURL = transfer.temporaryURL
-            defer { try? FileManager.default.removeItem(at: temporaryURL) }
-            try Task.checkCancellation()
-            guard let httpResponse = transfer.response as? HTTPURLResponse,
-                  (200..<300).contains(httpResponse.statusCode) else {
-                throw DownloadError.invalidResponse
-            }
-
-            let installed = try storage.installDownloadedFile(
-                from: temporaryURL,
-                songID: song.id,
-                format: source.format,
-                sourceURL: source.url
-            )
-
-            let completedDownload = DownloadedSong(
-                song: song,
-                fileName: installed.fileName,
-                byteCount: installed.byteCount,
-                bitrate: source.bitrate,
-                format: source.format,
-                quality: source.quality ?? quality,
-                downloadedAt: Date()
-            )
-            do {
-                guard let database else { throw DownloadDatabaseError.unavailable }
-                try database.save(completedDownload)
-                downloads.removeAll { $0.id == song.id }
-                downloads.insert(completedDownload, at: 0)
-            } catch {
+            guard let database, let source = job.source,
+                  let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode),
+                  AppFeatureAvailability.downloads,
+                  job.accountScope == PageContentCache.scope(for: settings.cookie)
+            else { throw DownloadError.invalidResponse }
+            let installed = try storage.installDownloadedFile(from: file, songID: job.song.id,
+                                                              format: source.format, sourceURL: source.url)
+            let download = DownloadedSong(song: job.song, fileName: installed.fileName,
+                                          byteCount: installed.byteCount, bitrate: source.bitrate,
+                                          format: source.format, quality: source.quality ?? job.quality,
+                                          downloadedAt: Date())
+            do { try database.save(download, completing: id) }
+            catch {
                 try? storage.removeFile(named: installed.fileName)
                 throw error
             }
-        } catch is CancellationError {
-            return
-        } catch let error as URLError where error.code == .cancelled {
-            return
-        } catch {
-            guard requestIDs[song.id] == requestID else { return }
-            errorMessage = L10n.format("ui.error.download.song_failed", song.name, error.localizedDescription)
+            downloads.insert(download, at: 0)
+            downloadedSongIDs.insert(download.id)
+            completedInBatch += 1
+            forget(job)
+        } catch { fail(id: id, error: error) }
+    }
+
+    func fail(id: UUID, error: Error) {
+        guard let job = pending[id] else { return }
+        do { try database?.removePending(id) }
+        catch { errorMessage = error.localizedDescription; return }
+        forget(job)
+        errorMessage = L10n.format("ui.error.download.song_failed", job.song.name, error.localizedDescription)
+    }
+
+    private func forget(_ job: PendingSongDownload) {
+        pending[job.id] = nil
+        pendingProgress[job.id] = nil
+        if let fraction = activeDownloads.removeValue(forKey: job.song.id)?.fractionCompleted {
+            activeFractionSum -= fraction
+            downloadsWithKnownLength -= 1
         }
+        downloadingSongIDs.remove(job.song.id)
+        if downloadingSongIDs.isEmpty { resetBatchProgress() }
+        waiting.removeAll { $0 == job.id }
+    }
+
+    private func prepareWaitingDownloads() {
+        guard restored else { return }
+        // Only URL resolution needs app execution time. Once submitted, iOS owns the transfer.
+        if !waiting.isEmpty, preparationTime == .invalid {
+            preparationTime = UIApplication.shared.beginBackgroundTask(withName: "Resolve song downloads") { [weak self] in
+                self?.endPreparationTime()
+            }
+        }
+        while resolving.count < 3, !waiting.isEmpty {
+            let id = waiting.removeFirst()
+            guard var job = pending[id] else { continue }
+            resolving[id] = Task {
+                defer {
+                    resolving[id] = nil
+                    prepareWaitingDownloads()
+                }
+                do {
+                    guard job.accountScope == PageContentCache.scope(for: settings.cookie) else {
+                        throw APIError.notLoggedIn
+                    }
+                    let source = try await api.downloadSource(for: job.song, quality: job.quality)
+                    try Task.checkCancellation()
+                    guard pending[id] != nil else { return }
+                    guard job.accountScope == PageContentCache.scope(for: settings.cookie) else { throw APIError.notLoggedIn }
+                    job.source = source
+                    try database?.savePending([job])
+                    pending[id] = job
+                    transferClient.start(id: id, url: source.url)
+                } catch { fail(id: id, error: error) }
+            }
+        }
+        if resolving.isEmpty { endPreparationTime() }
+    }
+
+    private func endPreparationTime() {
+        guard preparationTime != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(preparationTime)
+        preparationTime = .invalid
     }
 
     private func removeMissingDownload(songID: Int) {
         downloads.removeAll { $0.id == songID }
+        downloadedSongIDs.remove(songID)
         do {
             guard let database else { throw DownloadDatabaseError.unavailable }
             try database.removeDownload(songID: songID)
@@ -419,42 +516,4 @@ final class DownloadStore {
         }
     }
 
-    private func updateProgress(
-        _ progress: DownloadTransferProgress,
-        songID: Int,
-        requestID: UUID
-    ) {
-        guard requestIDs[songID] == requestID,
-              var download = activeDownloads[songID] else {
-            return
-        }
-        download.receivedByteCount = progress.receivedByteCount
-        download.expectedByteCount = progress.expectedByteCount
-        activeDownloads[songID] = download
-    }
-
-    private func startQueuedDownloadsIfNeeded() {
-        while tasks.count < maximumConcurrentDownloadCount,
-              !queuedDownloads.isEmpty {
-            let queuedDownload = queuedDownloads.removeFirst()
-            let songID = queuedDownload.song.id
-            guard requestIDs[songID] == queuedDownload.requestID,
-                  activeDownloads[songID] != nil,
-                  !contains(songID: songID) else {
-                if requestIDs[songID] == queuedDownload.requestID {
-                    requestIDs[songID] = nil
-                    activeDownloads[songID] = nil
-                }
-                continue
-            }
-
-            tasks[songID] = Task { [weak self] in
-                await self?.download(
-                    queuedDownload.song,
-                    quality: queuedDownload.quality,
-                    requestID: queuedDownload.requestID
-                )
-            }
-        }
-    }
 }

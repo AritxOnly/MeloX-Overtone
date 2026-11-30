@@ -25,3 +25,12 @@ struct ActiveSongDownload: Identifiable, Hashable {
         return min(max(Double(receivedByteCount) / Double(expectedByteCount), 0), 1)
     }
 }
+
+nonisolated struct PendingSongDownload: Codable {
+    let id: UUID
+    let song: Song
+    let quality: MusicQuality
+    let accountScope: String
+    var source: PlaybackSource?
+    var renewedSource = false
+}

@@ -12,21 +12,37 @@ final class PageContentCache {
         storage = directory.map { PageContentCacheStorage(directory: $0) } ?? .shared
     }
 
-    func value<Value: Decodable>(for key: String) async -> Value? {
-        guard settings.automaticallyCachesPageContent else { return nil }
-        let scope = Self.scope(for: settings.cookie)
-        guard let data = await storage.data(scope: scope, key: key),
-              !Task.isCancelled,
-              settings.automaticallyCachesPageContent,
-              scope == Self.scope(for: settings.cookie) else { return nil }
+    func value<Value: Decodable>(for key: String, maxAge: TimeInterval? = nil) async -> Value? {
+        guard let data: Data = await read({ scope in
+            await storage.data(scope: scope, key: key, maxAge: maxAge)
+        }) else { return nil }
         return try? JSONDecoder().decode(Value.self, from: data)
     }
 
+    func collection<Value: Decodable & Sendable>(for key: String, maxAge: TimeInterval? = nil) async -> Value? {
+        await read { scope in
+            await storage.decodedValue(scope: scope, key: key, maxAge: maxAge)
+        }
+    }
+
+    private func read<Value>(_ fetch: (String) async -> Value?) async -> Value? {
+        guard settings.automaticallyCachesPageContent else { return nil }
+        let scope = Self.scope(for: settings.cookie)
+        let value = await fetch(scope)
+        guard !Task.isCancelled, settings.automaticallyCachesPageContent,
+              scope == Self.scope(for: settings.cookie) else { return nil }
+        return value
+    }
+
     func store<Value: Encodable>(_ value: Value, for key: String) async {
-        guard settings.automaticallyCachesPageContent,
-              !Task.isCancelled,
+        guard settings.automaticallyCachesPageContent, !Task.isCancelled,
               let data = try? JSONEncoder().encode(value) else { return }
         await storage.store(data, scope: Self.scope(for: settings.cookie), key: key)
+    }
+
+    func storeCollection<Value: Encodable & Sendable>(_ value: Value, for key: String) async {
+        guard settings.automaticallyCachesPageContent, !Task.isCancelled else { return }
+        await storage.encodeAndStore(value, scope: Self.scope(for: settings.cookie), key: key)
     }
 
     func removeAccount(cookie: String) async {
@@ -74,12 +90,22 @@ actor PageContentCacheStorage {
         }
     }
 
-    func data(scope: String, key: String) -> Data? {
+    func decodedValue<Value: Decodable & Sendable>(scope: String, key: String, maxAge: TimeInterval?) -> Value? {
+        guard !Task.isCancelled, let data = data(scope: scope, key: key, maxAge: maxAge) else { return nil }
+        return try? JSONDecoder().decode(Value.self, from: data)
+    }
+
+    func encodeAndStore<Value: Encodable & Sendable>(_ value: Value, scope: String, key: String) {
+        guard !Task.isCancelled, let data = try? JSONEncoder().encode(value) else { return }
+        store(data, scope: scope, key: key)
+    }
+
+    func data(scope: String, key: String, maxAge: TimeInterval? = nil) -> Data? {
         try? database?.read { db in
             try Data.fetchOne(
                 db,
-                sql: "SELECT payload FROM pageContent WHERE scope = ? AND cacheKey = ?",
-                arguments: [scope, key]
+                sql: "SELECT payload FROM pageContent WHERE scope = ? AND cacheKey = ? AND updatedAt >= ?",
+                arguments: [scope, key, maxAge.map { Date().timeIntervalSince1970 - $0 } ?? 0]
             )
         }
     }

@@ -1,5 +1,36 @@
 import SwiftUI
 
+struct MusicCollectionDownloadProgress: View {
+    @Environment(DownloadStore.self) private var downloads
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let fraction = downloads.batchFractionCompleted
+        let count = "\(downloads.completedInBatch)/\(downloads.batchSize)"
+        Group {
+            if let fraction {
+                ZStack {
+                    Circle().stroke(.quaternary, lineWidth: 2.5)
+                    Circle()
+                        .trim(from: 0, to: fraction)
+                        .stroke(.primary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .animation(reduceMotion ? nil : .linear(duration: 0.18), value: fraction)
+                }
+                .padding(1.25)
+            } else {
+                ProgressView().controlSize(.small).tint(.primary)
+            }
+        }
+        .frame(width: 20, height: 20)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("ui.downloads.downloading")
+        .accessibilityValue([count, fraction.map { L10n.percent($0) }].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityIdentifier("collection-download-progress")
+    }
+}
+
 struct MusicCollectionDownloadMenuContent: View {
     let coordinator: MusicCollectionDownloadCoordinator
     let downloadableSongCount: Int
@@ -38,13 +69,16 @@ struct MusicCollectionDownloadMenuContent: View {
 }
 
 struct MusicCollectionDownloadSelectionToolbar: ToolbarContent {
+    @Environment(DownloadStore.self) private var downloads
+
     let coordinator: MusicCollectionDownloadCoordinator
-    let downloadableSongIDs: [Int]
+    let downloadableSongIDs: Set<Int>
     let onDownloadSelection: (MusicQuality) -> Void
 
     @ToolbarContentBuilder
     var body: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            if downloads.hasActiveDownloads { MusicCollectionDownloadProgress() }
             Button("ui.common.done") {
                 withAnimation(.easeInOut(duration: 0.2)) {
                     coordinator.finishSelection()
@@ -58,7 +92,7 @@ struct MusicCollectionDownloadSelectionToolbar: ToolbarContent {
             Button {
                 withAnimation(.easeInOut(duration: 0.2)) {
                     coordinator.toggleAll(
-                        songIDs: Set(downloadableSongIDs)
+                        songIDs: downloadableSongIDs
                     )
                 }
             } label: {
@@ -111,10 +145,6 @@ struct MusicCollectionDownloadSelectionToolbar: ToolbarContent {
     }
 
     private var hasSelectedAllDownloadableSongs: Bool {
-        let downloadableSongIDSet = Set(downloadableSongIDs)
-        return !downloadableSongIDSet.isEmpty
-            && downloadableSongIDSet.isSubset(
-                of: coordinator.selectedSongIDs
-            )
+        !downloadableSongIDs.isEmpty && downloadableSongIDs.isSubset(of: coordinator.selectedSongIDs)
     }
 }

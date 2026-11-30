@@ -28,6 +28,8 @@ struct PlaylistDetailView: View {
     @State private var artworkPalette: ArtworkDetailPalette?
     @State private var blurredBackdropImage: CGImage?
     @State private var searchQuery = ""
+    @State private var collectionSongIDs = Set<Int>()
+    @State private var loadedSongIDs = Set<Int>()
     @State private var loadedTrackOffset = 0
     @State private var isLoadingMoreTracks = false
     @State private var loadMoreTracksError: String?
@@ -108,7 +110,7 @@ struct PlaylistDetailView: View {
         .sheet(isPresented: $showsOrder) {
             PlaylistTrackOrderView(playlistID: id, api: api, library: library) { updated in
                 guard self.playlist?.id == updated.id else { return }
-                self.playlist = updated
+                replacePlaylist(updated)
                 loadedTrackOffset = updated.trackIDs.count
                 loadMoreTracksError = nil
                 await persistContent()
@@ -189,9 +191,9 @@ struct PlaylistDetailView: View {
         .onDisappear {
             setTabViewBottomAccessorySuppressed(false)
         }
-        .onChange(of: downloadableSongIDs) { _, songIDs in
+        .onChange(of: downloadCoordinator.isSelecting ? downloadableSongIDs : []) { _, songIDs in
             guard downloadCoordinator.isSelecting else { return }
-            downloadCoordinator.retainSelection(in: Set(songIDs))
+            downloadCoordinator.retainSelection(in: songIDs)
         }
         .task(id: reloadToken) {
             guard playlist == nil else { return }
@@ -330,15 +332,15 @@ struct PlaylistDetailView: View {
         return loadedTrackOffset < playlist.trackIDs.count
     }
 
-    private var downloadableSongIDs: [Int] {
-        guard downloadsEnabled,
-              let playlist else { return [] }
-        let unavailableSongIDs = Set(downloads.downloads.map(\.id))
-            .union(downloads.activeDownloads.keys)
-        return MusicCollectionDownloadCoordinator.songIDs(
-            in: playlist
-        )
-        .filter { !unavailableSongIDs.contains($0) }
+    private var downloadableSongIDs: Set<Int> {
+        downloads.downloadableSongIDs(in: collectionSongIDs)
+    }
+
+    private func replacePlaylist(_ value: Playlist) {
+        playlist = value
+        let loaded = Set(value.tracks.lazy.map(\.id))
+        loadedSongIDs = loaded
+        collectionSongIDs = loaded.filter { $0 > 0 }.union(value.trackIDs.lazy.map(\.id).filter { $0 > 0 })
     }
 
     private func updateTabViewBottomAccessoryVisibility() {
@@ -356,8 +358,9 @@ struct PlaylistDetailView: View {
                     .tint(.primary)
                     .accessibilityLabel("ui.collection.locating_playing")
             }
-            if downloadsEnabled,
-               downloadCoordinator.isPreparing {
+            if downloadsEnabled, downloads.hasActiveDownloads {
+                MusicCollectionDownloadProgress()
+            } else if downloadsEnabled, downloadCoordinator.isPreparing {
                 ProgressView()
                     .tint(.primary)
                     .accessibilityLabel(
@@ -466,9 +469,7 @@ struct PlaylistDetailView: View {
 
     private var currentSongID: Int? {
         guard case .loaded = phase,
-              let song = player.currentSong, let playlist,
-              playlist.tracks.contains(where: { $0.id == song.id })
-                || playlist.trackIDs.contains(where: { $0.id == song.id }),
+              let song = player.currentSong, collectionSongIDs.contains(song.id),
               !filterMusicCollectionTracks([song], query: searchQuery).isEmpty else { return nil }
         return song.id
     }
@@ -479,7 +480,7 @@ struct PlaylistDetailView: View {
         guard var playlist else { return }
 
         do {
-            if !playlist.tracks.contains(where: { $0.id == songID }),
+            if !loadedSongIDs.contains(songID),
                let index = playlist.trackIDs.firstIndex(where: { $0.id == songID }) {
                 let endOffset = max(
                     loadedTrackOffset,
@@ -490,7 +491,7 @@ struct PlaylistDetailView: View {
                     prefetched: playlist.tracks
                 )
                 try Task.checkCancellation()
-                self.playlist = playlist
+                replacePlaylist(playlist)
                 loadedTrackOffset = endOffset
                 loadMoreTracksError = nil
                 await persistContent()
@@ -514,7 +515,7 @@ struct PlaylistDetailView: View {
     ) async {
         #if DEBUG && targetEnvironment(simulator)
         if MeloXDesignPreview.isEnabled, id == MeloXDesignPreview.toplist.id {
-            playlist = MeloXDesignPreview.toplist
+            replacePlaylist(MeloXDesignPreview.toplist)
             loadedTrackOffset = MeloXDesignPreview.toplist.tracks.count
             phase = .loaded
             return
@@ -529,11 +530,21 @@ struct PlaylistDetailView: View {
         )
         defer { transitionDelay.cancel() }
 
+        if waitingForNavigationTransition,
+           let fresh: PlaylistContentSnapshot = await api.pageContentCache.collection(
+               for: PlaylistContentSnapshot.cacheKey(id: id), maxAge: 120
+           ), accountToken == settings.cookie.hashValue {
+            replacePlaylist(fresh.playlist)
+            loadedTrackOffset = fresh.loadedTrackOffset
+            contentAccountToken = accountToken
+            phase = .loaded
+            return
+        }
         if playlist == nil,
-           let snapshot: PlaylistContentSnapshot = await api.pageContentCache.value(
+           let snapshot: PlaylistContentSnapshot = await api.pageContentCache.collection(
                for: PlaylistContentSnapshot.cacheKey(id: id)
            ) {
-            playlist = snapshot.playlist
+            replacePlaylist(snapshot.playlist)
             contentAccountToken = accountToken
             loadedTrackOffset = snapshot.loadedTrackOffset
             phase = .loaded
@@ -553,7 +564,7 @@ struct PlaylistDetailView: View {
             }
             try await transitionDelay.value
             guard accountToken == settings.cookie.hashValue else { return }
-            playlist = loadedPlaylist
+            replacePlaylist(loadedPlaylist)
             contentAccountToken = accountToken
             loadedTrackOffset = min(
                 requestedTrackLimit,
@@ -584,6 +595,8 @@ struct PlaylistDetailView: View {
                 loadedTrackOffset -= 1
             }
             self.playlist = updated
+            loadedSongIDs.remove(song.id)
+            collectionSongIDs.remove(song.id)
             await persistContent()
         } catch {
             removalError = error.localizedDescription
@@ -600,16 +613,13 @@ struct PlaylistDetailView: View {
         }
 
         let requestedOffset = loadedTrackOffset
-        let trackIDs = currentPlaylist.trackIDs.map(\.id)
         isLoadingMoreTracks = true
         loadMoreTracksError = nil
-        defer {
-            isLoadingMoreTracks = false
-        }
 
         do {
+            defer { isLoadingMoreTracks = false }
             let page = try await api.songDetailsPage(
-                ids: trackIDs,
+                tracks: currentPlaylist.trackIDs,
                 offset: requestedOffset,
                 limit: trackPageSize
             )
@@ -619,26 +629,24 @@ struct PlaylistDetailView: View {
                 return
             }
 
-            var updatedPlaylist = playlist ?? currentPlaylist
-            var loadedIDs = Set(updatedPlaylist.tracks.map(\.id))
-            updatedPlaylist.tracks.append(
-                contentsOf: page.songs.filter {
-                    loadedIDs.insert($0.id).inserted
-                }
-            )
-            playlist = updatedPlaylist
+            var pageIDs = Set<Int>()
+            let previouslyLoaded = loadedSongIDs
+            let newSongs = page.songs.filter { !previouslyLoaded.contains($0.id) && pageIDs.insert($0.id).inserted }
+            loadedSongIDs.formUnion(pageIDs)
+            playlist?.tracks.append(contentsOf: newSongs)
             loadedTrackOffset = page.nextOffset
-            await persistContent()
         } catch is CancellationError {
             return
         } catch {
             loadMoreTracksError = error.localizedDescription
+            return
         }
+        await persistContent()
     }
 
     private func persistContent() async {
         guard let playlist, contentAccountToken == settings.cookie.hashValue else { return }
-        await api.pageContentCache.store(
+        await api.pageContentCache.storeCollection(
             PlaylistContentSnapshot(playlist: playlist, loadedTrackOffset: loadedTrackOffset),
             for: PlaylistContentSnapshot.cacheKey(id: id)
         )

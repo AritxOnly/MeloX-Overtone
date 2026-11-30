@@ -202,6 +202,13 @@ struct HomeRecommendedView: View {
             }
         case .newAlbums:
             HomeAlbumSection(albums: newAlbums)
+                .task(id: newAlbums.first?.id) {
+                    guard settings.automaticallyCachesPageContent, !api.isCellularData else { return }
+                    for album in newAlbums.prefix(2) {
+                        guard !Task.isCancelled, settings.automaticallyCachesPageContent else { return }
+                        _ = try? await api.album(id: album.id)
+                    }
+                }
         case .recommendation(let slot):
             if let recommendation = recommendations[slot] {
                 HomeRecommendationSectionView(section: recommendation)
@@ -330,6 +337,8 @@ struct HomeRecommendedView: View {
                 if let snapshot: HomeContentSnapshot = await api.pageContentCache.value(
                     for: HomeContentSnapshot.cacheKey(musicArea: settings.musicArea)
                 ) {
+                    loadedPrimaryContext = primaryContext
+                    lastSuccessfulRefresh = snapshot.refreshedAt
                     payload = snapshot.payload
                     charts = snapshot.charts
                     dailySongs = snapshot.dailySongs ?? []
@@ -464,7 +473,7 @@ struct HomeRecommendedView: View {
               ) else { return }
         await api.pageContentCache.store(
             HomeContentSnapshot(payload: payload, charts: charts, fallbacks: fallbacks,
-                                dailySongs: dailySongs, newAlbums: newAlbums),
+                                dailySongs: dailySongs, newAlbums: newAlbums, refreshedAt: lastSuccessfulRefresh),
             for: HomeContentSnapshot.cacheKey(musicArea: settings.musicArea)
         )
     }

@@ -21,6 +21,8 @@ python3 Tools/archive_testflight.py App.mobileprovision Lyrics.mobileprovision W
 
 As an alternative to Product → Archive, the command above matches the files to their targets and archives with their team and profile UUIDs. Open the resulting archive in Organizer to distribute it through App Store Connect.
 
+Distribution archives enable downloads by default and hide the Downloads entry in Library. To disable downloading as well, set the environment variable `OVERTONE_DISABLE_DOWNLOADS=YES` when running `Tools/archive_testflight.py`, or pass `OVERTONE_DISABLE_DOWNLOADS=YES` as a build setting to `xcodebuild archive`. In Xcode, set the Release build setting of the same name before archiving. Use `NO` to enable downloads.
+
 ### Release Notes
 
 `RELEASE_NOTES.md` always contains both platform sections:
@@ -62,6 +64,8 @@ python3 Tools/archive_testflight.py App.mobileprovision Lyrics.mobileprovision W
 ```
 
 脚本按包名匹配三个 target，并使用描述文件里的团队和 UUID 归档。归档完成后，可在 Xcode Organizer 中选择 App Store Connect 分发。
+
+发行归档默认开启下载，并隐藏资料库的「下载」入口。要同时关闭下载功能，可在运行 `Tools/archive_testflight.py` 时设置环境变量 `OVERTONE_DISABLE_DOWNLOADS=YES`，或给 `xcodebuild archive` 传入同名构建参数。使用 Xcode 归档时，可修改 Release 的同名构建设置。设为 `NO` 即可开启下载。
 
 ### 更新日志
 

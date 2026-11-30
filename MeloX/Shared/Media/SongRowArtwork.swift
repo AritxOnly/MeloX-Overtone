@@ -3,13 +3,15 @@ import SwiftUI
 struct SongRowArtwork: View {
     let songID: Int
     let url: URL?
+    var size: CGFloat = 48
     var cornerRadius: CGFloat = 6
     var representsCurrentEntry = true
 
     @Environment(PlayerStore.self) private var player
 
     var body: some View {
-        ArtworkImage(url: url, cornerRadius: cornerRadius)
+        ArtworkImage(url: url, cornerRadius: cornerRadius, rowSize: size)
+            .frame(width: size, height: size)
             .overlay {
                 if representsCurrentEntry && player.currentSong?.id == songID {
                     RoundedRectangle(cornerRadius: cornerRadius)

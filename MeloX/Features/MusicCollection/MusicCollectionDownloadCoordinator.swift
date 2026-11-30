@@ -143,13 +143,11 @@ final class MusicCollectionDownloadCoordinator {
     ) async {
         guard !isPreparing else { return }
 
-        let unavailableSongIDs = Set(downloads.downloads.map(\.id))
-            .union(downloads.activeDownloads.keys)
         let orderedSongIDs = songIDs.filter { songID in
             requestedSongIDs?.contains(songID) ?? true
         }
         let downloadableSongIDs = orderedSongIDs.filter {
-            !unavailableSongIDs.contains($0)
+            !downloads.contains(songID: $0) && !downloads.isDownloading(songID: $0)
         }
 
         guard !downloadableSongIDs.isEmpty else {

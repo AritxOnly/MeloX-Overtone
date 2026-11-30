@@ -44,7 +44,7 @@ enum LibraryPage: String, CaseIterable, Identifiable {
 
     static var availableCases: [LibraryPage] {
         allCases.filter {
-            AppFeatureAvailability.downloads || $0 != .downloads
+            AppFeatureAvailability.showsLibraryDownloads || $0 != .downloads
         }
     }
 

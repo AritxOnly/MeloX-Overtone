@@ -42,7 +42,7 @@ struct PlaylistTrackList: View {
                 .foregroundStyle(.primary)
                 .frame(maxWidth: .infinity, minHeight: 180)
         } else {
-            ForEach(Array(tracks.enumerated()), id: \.element.id) { index, song in
+            ForEach(tracks.enumerated(), id: \.element.id) { index, song in
                 PlaylistTrackRow(
                     song: song,
                     tracks: tracks,
@@ -54,7 +54,6 @@ struct PlaylistTrackList: View {
                     onRemoveSong: onRemoveSong,
                     isHighlighted: highlightedSongID == song.id
                 )
-                .id(song.id)
                 .alignmentGuide(.listRowSeparatorLeading) { _ in
                     (style.showsArtwork ? 80 : 51) + (isSelectingDownloads ? 36 : 0)
                 }
@@ -85,7 +84,7 @@ private struct PlaylistTrackRow: View {
     @Environment(AppSettings.self) private var settings
     @Environment(\.musicCollectionDetailMetrics) private var detailMetrics
 
-    @State private var presentedSheet: PlaylistSongSheet?
+    @Environment(\.collectionTrackSheet) private var presentedSheet
 
     private var isCurrentSong: Bool {
         player.currentSong?.id == song.id
@@ -230,13 +229,13 @@ private struct PlaylistTrackRow: View {
                     }
 
                     Button {
-                        presentedSheet = .comments(song)
+                        presentedSheet.wrappedValue = .comments(song)
                     } label: {
                         Label("ui.comments.title", systemImage: "bubble.left.and.bubble.right")
                     }
 
                     Button {
-                        presentedSheet = .addToPlaylist(song)
+                        presentedSheet.wrappedValue = .addToPlaylist(song)
                     } label: {
                         Label("ui.playlists.add_to", systemImage: "text.badge.plus")
                     }
@@ -275,23 +274,12 @@ private struct PlaylistTrackRow: View {
         .songSwipeActions(song, removal: onRemoveSong.map { remove in
             .action("ui.playlists.remove_song") { remove(song) }
         } ?? (style.showsArtwork ? .library : .none), enabled: !isSelectingDownloads)
-        .sheet(item: $presentedSheet) { sheet in
-            switch sheet {
-            case .comments(let selectedSong):
-                SongCommentsSheet(song: selectedSong)
-            case .addToPlaylist(let selectedSong):
-                AddToPlaylistSheet(song: selectedSong)
-                    .presentationDetents([.medium, .large])
-                    .presentationDragIndicator(.visible)
-            }
-        }
     }
 
     @ViewBuilder
     private var leadingContent: some View {
         if style.showsArtwork {
             SongRowArtwork(songID: song.id, url: song.album?.artworkURL)
-                .frame(width: 48, height: 48)
         } else if isCurrentSong && !isSelectingDownloads {
             if player.isLoading && !player.isPlaying {
                 ProgressView().controlSize(.mini).frame(width: 24)
@@ -362,9 +350,21 @@ private struct PlaylistTrackRow: View {
     }
 }
 
-private enum PlaylistSongSheet: Identifiable {
+enum CollectionTrackSheet: Identifiable {
     case comments(Song)
     case addToPlaylist(Song)
+
+    @ViewBuilder
+    var content: some View {
+        switch self {
+        case .comments(let song):
+            SongCommentsSheet(song: song)
+        case .addToPlaylist(let song):
+            AddToPlaylistSheet(song: song)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+    }
 
     var id: String {
         switch self {

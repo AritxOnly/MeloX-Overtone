@@ -143,9 +143,8 @@ struct SongWikiSections: View {
                         HStack(spacing: 12) {
                             SongRowArtwork(
                                 songID: reference.id, url: reference.artworkURL,
-                                cornerRadius: 6
+                                size: 46, cornerRadius: 6
                             )
-                            .frame(width: 46, height: 46)
 
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(reference.title)

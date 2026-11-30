@@ -4,6 +4,8 @@
 
 ### 简体中文
 
+- 歌曲可在后台下载，歌单和专辑的分享按钮旁会显示下载进度圆环。优化了歌曲列表滚动、播放预加载和页面缓存。
+
 - 「我的消息」采用更紧凑的会话列表。聊天时底栏渐隐，返回时渐显，点按顶部头像或昵称可查看对方主页。
 - 「评论和 @提及」可在标题栏下方随时切换。点开评论或点赞通知可直接查看对应评论，歌曲评论区会补全歌名、歌手和封面。
 - 播放页支持全屏动态封面，顶部和底部延续封面色彩。从歌词页切回或回到前台时，封面可继续播放。
@@ -28,6 +30,8 @@
 - 修复了播放地址暂时获取失败时立即提示歌曲不可播放的问题，现在会先自动重试（感谢 @Ranco7）
 
 ### English
+
+- Download songs in the background and follow progress in the ring beside Share on playlists and albums. This update also improves track list scrolling, playback preloading and page caching.
 
 - Browse conversations in a denser inbox. The tab bar fades out when you open a chat and back in when you leave. Tap the avatar or name to view the sender’s profile.
 - Switch between comments and mentions below the title bar. Open a comment or like notification to jump to the relevant comment, with the song title, artist and artwork loaded in the sheet.

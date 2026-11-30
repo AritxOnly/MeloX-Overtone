@@ -1,6 +1,7 @@
 """Archive Overtone with three installed App Store Connect provisioning profiles."""
 
 import argparse
+import os
 from fnmatch import fnmatchcase
 from pathlib import Path
 import plistlib
@@ -63,11 +64,16 @@ def main():
             ValueError, KeyError, IndexError) as error:
         parser.exit(2, f"Provisioning error: {error}\n")
 
+    disable_downloads = os.environ.get("OVERTONE_DISABLE_DOWNLOADS", "NO").strip().upper()
+    if disable_downloads not in {"YES", "NO"}:
+        parser.error("OVERTONE_DISABLE_DOWNLOADS must be YES or NO")
+
     command = [
         "xcodebuild", "archive", "-project", "MeloX.xcodeproj", "-scheme", "MeloX",
         "-configuration", "Release", "-destination", "generic/platform=iOS",
         "CODE_SIGN_STYLE=Manual", "CODE_SIGN_IDENTITY=Apple Distribution",
         "CODE_SIGNING_ALLOWED=YES", "CODE_SIGNING_REQUIRED=YES", *settings,
+        f"OVERTONE_DISABLE_DOWNLOADS={disable_downloads}",
     ]
     if args.archive_path:
         command.extend(["-archivePath", str(args.archive_path.resolve())])

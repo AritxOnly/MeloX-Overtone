@@ -5,6 +5,12 @@ import UIKit
 
 @MainActor
 final class MeloXAppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+                     completionHandler: @escaping () -> Void) {
+        guard identifier == DownloadTransferClient.identifier else { completionHandler(); return }
+        DownloadTransferClient.shared.handleEvents(completion: completionHandler)
+    }
+
     func application(_ application: UIApplication, handlerFor intent: INIntent) -> Any? {
         guard intent is INPlayMediaIntent else { return nil }
         return PlaybackIntentHandler.shared

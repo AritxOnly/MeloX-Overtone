@@ -65,6 +65,19 @@ final class NeteaseAPI {
     @ObservationIgnored
     let pageContentCache: PageContentCache
 
+    private struct AlbumRequest: Hashable {
+        let cookie: String
+        let id: Int
+    }
+    @ObservationIgnored private var albumRequests: [AlbumRequest: Task<AlbumDetailResponse, Error>] = [:]
+
+    private struct SourceRequest: Hashable {
+        let cookie: String
+        let songID: Int
+        let quality: MusicQuality
+    }
+    @ObservationIgnored private var sourceRequests: [SourceRequest: Task<PlaybackSource, Error>] = [:]
+
     private var playbackQuality: MusicQuality {
         isCellularData ? settings.cellularQuality : settings.quality
     }
@@ -140,7 +153,8 @@ final class NeteaseAPI {
         let embeddedTrackCount = min(max(trackLimit ?? 100, 0), 100)
         let response: PlaylistDetailResponse = try await client.eapi(
             "/api/v6/playlist/detail",
-            data: ["id": id, "n": embeddedTrackCount, "s": 8]
+            data: ["id": id, "n": embeddedTrackCount, "s": 8],
+            decodeBody: NeteaseDirectClient.decodeCollection
         )
         var playlist = response.playlist
         guard !playlist.trackIDs.isEmpty else {
@@ -165,9 +179,41 @@ final class NeteaseAPI {
         return playlist
     }
 
-    func album(id: Int) async throws -> (Album, [Song]) {
-        let response: AlbumDetailResponse = try await client.eapi("/api/v1/album/\(id)")
-        return (response.album, response.songs)
+    func album(id: Int, refresh: Bool = false) async throws -> (Album, [Song]) {
+        let request = AlbumRequest(cookie: settings.cookie, id: id)
+        let key = "album.v1.\(id)"
+        if !refresh, let cached: AlbumDetailResponse = await pageContentCache.collection(for: key, maxAge: 300) {
+            return (cached.album, cached.songs)
+        }
+        try Task.checkCancellation()
+        guard settings.cookie == request.cookie else { throw CancellationError() }
+        let task: Task<AlbumDetailResponse, Error>
+        if let existing = albumRequests[request] {
+            task = existing
+        } else {
+            task = Task {
+                defer { albumRequests[request] = nil }
+                let response: AlbumDetailResponse = try await client.eapi(
+                    "/api/v1/album/\(id)", decodeBody: NeteaseDirectClient.decodeCollection
+                )
+                guard settings.cookie == request.cookie else { throw CancellationError() }
+                await pageContentCache.storeCollection(response, for: key)
+                return response
+            }
+            albumRequests[request] = task
+        }
+        do {
+            let response = try await task.value
+            try Task.checkCancellation()
+            guard settings.cookie == request.cookie else { throw CancellationError() }
+            return (response.album, response.songs)
+        } catch {
+            guard settings.cookie == request.cookie, !Task.isCancelled else { throw CancellationError() }
+            if !refresh, let cached: AlbumDetailResponse = await pageContentCache.collection(for: key) {
+                return (cached.album, cached.songs)
+            }
+            throw error
+        }
     }
 
     func albumSubscriptionStatus(id: Int) async throws -> Bool {
@@ -225,14 +271,16 @@ final class NeteaseAPI {
             // Mirrors @neteaseapireborn/api/module/song_detail.js.
             response = try await client.weapi(
                 path,
-                data: ["c": songsJSON]
+                data: ["c": songsJSON],
+                decodeBody: NeteaseDirectClient.decodeCollection
             )
         } catch is CancellationError {
             throw CancellationError()
         } catch APIError.emptyResponse {
             response = try await client.eapi(
                 path,
-                data: ["c": songsJSON]
+                data: ["c": songsJSON],
+                decodeBody: NeteaseDirectClient.decodeCollection
             )
         }
         return response.songs
@@ -298,18 +346,18 @@ final class NeteaseAPI {
     }
 
     func songDetailsPage(
-        ids: [Int],
+        tracks: [TrackReference],
         offset: Int,
         limit: Int = 100
     ) async throws -> SongCollectionPage {
-        let start = min(max(offset, 0), ids.count)
-        let end = min(start + min(max(limit, 1), 100), ids.count)
-        let pageIDs = Array(ids[start..<end])
+        let start = min(max(offset, 0), tracks.count)
+        let end = min(start + min(max(limit, 1), 100), tracks.count)
+        let pageIDs = tracks[start..<end].map(\.id)
         guard !pageIDs.isEmpty else {
             return SongCollectionPage(
                 songs: [],
                 nextOffset: end,
-                totalCount: ids.count
+                totalCount: tracks.count
             )
         }
 
@@ -321,7 +369,7 @@ final class NeteaseAPI {
         return SongCollectionPage(
             songs: pageIDs.compactMap { detailsByID[$0] },
             nextOffset: end,
-            totalCount: ids.count
+            totalCount: tracks.count
         )
     }
 
@@ -453,6 +501,26 @@ final class NeteaseAPI {
         try Task.checkCancellation()
         guard settings.cookie == cookie else { throw APIError.invalidResponse }
         if let cached { return cached }
+        let key = SourceRequest(cookie: cookie, songID: id, quality: quality)
+        let task: Task<PlaybackSource, Error>
+        if let existing = sourceRequests[key] {
+            task = existing
+        } else {
+            task = Task {
+                defer { sourceRequests[key] = nil }
+                guard settings.cookie == cookie else { throw CancellationError() }
+                return try await fetchPlaybackSource(id: id, quality: quality, cookie: cookie, cache: cache)
+            }
+            sourceRequests[key] = task
+        }
+        let source = try await task.value
+        try Task.checkCancellation()
+        guard settings.cookie == cookie else { throw CancellationError() }
+        return source
+    }
+
+    private func fetchPlaybackSource(id: Int, quality: MusicQuality, cookie: String,
+                                     cache: PlaybackSourceCache) async throws -> PlaybackSource {
         let requestedAt = Date()
         // Mirrors @neteaseapireborn/api/module/song_url_v1.js.
         var data: [String: Any] = [

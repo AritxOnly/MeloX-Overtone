@@ -186,8 +186,7 @@ struct ListenTogetherView: View {
         Section("ui.player.now_playing") {
             if let song = player.currentSong {
                 HStack(spacing: 12) {
-                    SongRowArtwork(songID: song.id, url: song.album?.artworkURL, cornerRadius: 8)
-                        .frame(width: 52, height: 52)
+                    SongRowArtwork(songID: song.id, url: song.album?.artworkURL, size: 52, cornerRadius: 8)
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text(song.name)

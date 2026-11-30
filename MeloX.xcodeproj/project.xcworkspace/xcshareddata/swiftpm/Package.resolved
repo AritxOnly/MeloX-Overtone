@@ -1,5 +1,5 @@
 {
-  "originHash" : "b882711b3d676638ac9784a76e487cf4fbb87e6f2bedb54b37e35f9e5a470b47",
+  "originHash" : "bd6581ef9682230289315f7faad4dbed0a2f4c6d6851e514e84c947cbcedfc29",
   "pins" : [
     {
       "identity" : "grdb.swift",
@@ -17,15 +17,6 @@
       "state" : {
         "revision" : "63a8fcbd6621340a2410bc3e9575ac97058615f4",
         "version" : "13.0.6"
-      }
-    },
-    {
-      "identity" : "zipfoundation",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/weichsel/ZIPFoundation.git",
-      "state" : {
-        "revision" : "e7048f0569f0ba37df26f8357f560b9d25e9a284",
-        "version" : "0.9.21"
       }
     }
   ],

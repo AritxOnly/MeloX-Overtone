@@ -7,6 +7,7 @@ struct HomeContentSnapshot: Codable {
 
     var dailySongs: [Song]?
     var newAlbums: [Album]?
+    var refreshedAt: Date?
 
     static func cacheKey(musicArea: String) -> String {
         "home.v1.\(musicArea)"

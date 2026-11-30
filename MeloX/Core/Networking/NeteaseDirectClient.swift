@@ -24,6 +24,7 @@ final class NeteaseDirectClient {
         authenticated: Bool = false,
         domain: String = "https://interface.music.163.com",
         cookieOS: String? = nil,
+        decodeBody: (@MainActor (Data) async throws -> Response)? = nil,
         receiveCookies: (([HTTPCookie]) -> Void)? = nil
     ) async throws -> Response {
         var requestData = data
@@ -52,6 +53,7 @@ final class NeteaseDirectClient {
                 ? "NeteaseMusic 9.0.90/5038 (iPhone; iOS 16.2; zh_CN)"
                 : "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148",
             cookieHeaderOverride: authenticated ? encodedCookieHeader(header) : nil,
+            decodeBody: decodeBody,
             receiveCookies: receiveCookies
         )
     }
@@ -60,6 +62,7 @@ final class NeteaseDirectClient {
         _ uri: String,
         data: [String: Any] = [:],
         retryEmptyResponse: Bool = true,
+        decodeBody: (@MainActor (Data) async throws -> Response)? = nil,
         receiveCookies: (([HTTPCookie]) -> Void)? = nil
     ) async throws -> Response {
         let path = uri.replacingOccurrences(of: "/api/", with: "/weapi/")
@@ -86,6 +89,7 @@ final class NeteaseDirectClient {
                     userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 Edg/124.0.0.0",
                     referer: "https://music.163.com",
                     cookieHeaderOverride: processedWeapiCookieHeader(for: uri),
+                    decodeBody: decodeBody,
                     receiveCookies: receiveCookies
                 )
             } catch APIError.emptyResponse(let statusCode) {
@@ -114,7 +118,7 @@ final class NeteaseDirectClient {
         request.setValue(referer, forHTTPHeaderField: "Referer")
 
         let (data, response) = try await session.data(for: request)
-        return try decode(data: data, response: response)
+        return try await decode(data: data, response: response)
     }
 
     func uploadToNOS(
@@ -188,6 +192,7 @@ final class NeteaseDirectClient {
         cookieOS: String = "ios",
         appVersion: String = "9.0.90",
         cookieHeaderOverride: String? = nil,
+        decodeBody: (@MainActor (Data) async throws -> Response)?,
         receiveCookies: (([HTTPCookie]) -> Void)? = nil
     ) async throws -> Response {
         var request = URLRequest(url: url)
@@ -204,7 +209,7 @@ final class NeteaseDirectClient {
         request.httpBody = Self.formEncodedData(form)
 
         let (data, response) = try await session.data(for: request)
-        let value: Response = try decode(data: data, response: response)
+        let value: Response = try await decode(data: data, response: response, decodeBody: decodeBody)
         if let receiveCookies, let http = response as? HTTPURLResponse,
            http.url?.host == url.host, let headers = http.allHeaderFields as? [String: String] {
             receiveCookies(HTTPCookie.cookies(withResponseHeaderFields: headers, for: url))
@@ -220,10 +225,17 @@ final class NeteaseDirectClient {
         }.joined(separator: "&").utf8)
     }
 
+    @concurrent static func decodeCollection<Response: Decodable & Sendable>(_ data: Data) async throws -> Response {
+        try Task.checkCancellation()
+        return try JSONDecoder().decode(Response.self, from: data)
+    }
+
     private func decode<Response: Decodable>(
         data: Data,
-        response: URLResponse
-    ) throws -> Response {
+        response: URLResponse,
+        decodeBody: (@MainActor (Data) async throws -> Response)? = nil
+    ) async throws -> Response {
+        try Task.checkCancellation()
         guard let httpResponse = response as? HTTPURLResponse else {
             throw APIError.invalidResponse
         }
@@ -237,7 +249,10 @@ final class NeteaseDirectClient {
             throw APIError.emptyResponse(statusCode: httpResponse.statusCode)
         }
         do {
+            if let decodeBody { return try await decodeBody(data) }
             return try JSONDecoder().decode(Response.self, from: data)
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
             let payload = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])
             let code = payload?["code"] as? Int ?? httpResponse.statusCode

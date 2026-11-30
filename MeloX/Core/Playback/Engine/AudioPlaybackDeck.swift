@@ -87,7 +87,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
                 bufferSizeInSeconds: bufferSeconds,
                 secondsRequiredToStartPlaying: 0.3, gracePeriodAfterSeekInSeconds: 0.1,
                 secondsRequiredToStartPlayingAfterBufferUnderrun: source.url.isFileURL ? 1 : max(1, min(4, Int(bufferSeconds)))),
-            outputFormat: format, responseCache: .shared)
+            outputFormat: format, responseCache: StorageMaintenance.playbackCache)
         self.player = player
         outputFormat = format
         channelCount = format?.channelCount ?? 2
