@@ -6,11 +6,13 @@
 
 - 搜索时，歌曲、艺人和专辑等结果会在返回后显示。将其他音源设为首选时，也能同时看到网易云的歌曲。
 - 各音源的歌曲使用相同的结果行，显示封面和播放状态。第三方歌曲保留来源标记。
+- 从歌曲页打开评论时，弹层从歌曲头图开始显示，首次打开时内容也能正确对齐。
 
 ### English
 
 - Songs, artists, albums, and other search results appear as they arrive. Choosing another music source as your default also includes songs from NetEase.
 - Songs from every source now use the same search row with artwork and playback status. Third-party songs also show their source.
+- Opening comments from a song shows the song header at the top, with the content aligned on first presentation.
 
 ## macOS
 

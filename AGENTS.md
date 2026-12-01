@@ -20,3 +20,4 @@
 | 首页、资料库与外观设置 | 首页右上角头像进入个人页，资料库提供新建歌单入口、“最近在听”和分类浏览，设置支持独立强调色与 App 图标。 | `MeloX/App/ContentView.swift`、`MeloX/Features/Library/`、`MeloX/Features/Settings/Application/` · `d3e151a`、`b525adf`、`49303e1` |
 | 搜索 | 发现、历史和输入联想使用标准顶栏；提交后用带分类筛选和滚动边缘效果的结果页，再点搜索标签可聚焦输入框。音源开关影响查询来源，所有配置都应保留弦外结果列表与播放状态的呈现。改动时对照全开和仅网易云两种配置。 | `MeloX/Features/Search/`、`MeloX/Shared/Media/TrackRowView.swift`、`MeloXShared/MusicSources/` · `49303e1`、`b3ddc26` |
 | 账号与社交 | 保留游客个人页、短信／扫码／网页登录入口；紧凑收件箱、会话进出时底栏渐隐渐显、点头像或昵称进入个人页，以及评论和提及的切换与通知跳转。 | `MeloX/Features/Account/`、`MeloX/Features/Settings/Account/`、`MeloX/Features/Messages/`、`MeloX/Features/Song/` · `62568e9`、`0d2942f`、`b7b5095` |
+| 歌曲评论弹层 | 从歌曲页打开时，第一屏从歌曲头图开始，内容与弹层水平对齐。评论和封面载入后维持阅读位置；从消息点进指定评论时定位到对应楼层。验证首次打开、关闭后重开与通知跳转。 | `MeloX/Features/Song/SongCommentsView.swift`、`MeloX/Features/Messages/InboxActivityView.swift` |
