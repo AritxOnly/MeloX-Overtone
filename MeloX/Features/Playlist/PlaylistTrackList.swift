@@ -2,7 +2,7 @@ import SwiftUI
 
 enum CollectionTrackStyle {
     case playlist
-    case album(artists: [Artist])
+    case album(artists: [Artist], trackCount: Int)
 
     var showsArtwork: Bool {
         if case .playlist = self { return true }
@@ -10,7 +10,7 @@ enum CollectionTrackStyle {
     }
 
     func artistSubtitle(for song: Song) -> String? {
-        if case .album(let albumArtists) = self {
+        if case .album(let albumArtists, _) = self {
             let guests = song.artists.filter { performer in
                 !albumArtists.contains { artist in
                     if artist.id > 0 && performer.id > 0 { return artist.id == performer.id }
@@ -138,6 +138,7 @@ private struct PlaylistTrackRow: View {
                                 .lineLimit(style.showsArtwork ? 1 : nil)
                         }
                     }
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                     if usesWideTrackColumns {
@@ -152,6 +153,8 @@ private struct PlaylistTrackRow: View {
                             .frame(width: 48, alignment: .trailing)
                     }
                 }
+                .padding(.vertical, style.showsArtwork ? 0 : 8)
+                .frame(minHeight: style.showsArtwork ? nil : 44)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -345,7 +348,11 @@ private struct PlaylistTrackRow: View {
         if isCurrentSong {
             player.togglePlayback()
         } else {
-            Task { await player.play(song, in: tracks, sourceID: sourceID) }
+            let isFullAlbum = switch style {
+            case .playlist: false
+            case .album(_, let trackCount): tracks.count == trackCount
+            }
+            Task { await player.play(song, in: tracks, sourceID: sourceID, isFullAlbum: isFullAlbum) }
         }
     }
 }

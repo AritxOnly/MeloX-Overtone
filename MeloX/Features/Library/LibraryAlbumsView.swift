@@ -148,21 +148,26 @@ struct LibraryAlbumsView: View {
             let known = Dictionary(grouping: selection.filter == .downloaded ? localSongs : selection.songs + localSongs) { $0.album?.id }
             var queue: [Song] = []
             var seen: Set<Int> = []
+            var isFullAlbum = false
             do {
                 for entry in displayed {
                     try Task.checkCancellation()
                     let tracks: [Song]
                     if selection.filter != .downloaded && subscribed.contains(entry.id) {
                         tracks = try await api.album(id: entry.id).1
+                        isFullAlbum = displayed.count == 1
                     } else {
                         tracks = (known[entry.id] ?? []).sorted {
                             ($0.disc ?? "", $0.trackNumber ?? 0, $0.id) < ($1.disc ?? "", $1.trackNumber ?? 0, $1.id)
                         }
                     }
                     queue.append(contentsOf: tracks.filter { seen.insert($0.id).inserted })
+                    if displayed.count == 1, entry.album.size == queue.count {
+                        isFullAlbum = true
+                    }
                 }
                 try Task.checkCancellation()
-                if !queue.isEmpty { await player.playAll(queue, shuffled: shuffled) }
+                if !queue.isEmpty { await player.playAll(queue, shuffled: shuffled, isFullAlbum: isFullAlbum) }
             } catch {
                 if !Task.isCancelled { playbackError = error.localizedDescription }
             }

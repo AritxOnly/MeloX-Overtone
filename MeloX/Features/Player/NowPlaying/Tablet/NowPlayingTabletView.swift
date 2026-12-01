@@ -47,7 +47,7 @@ struct NowPlayingTabletView: View {
     private func standardPlayer(layout: NowPlayingTabletLayout) -> some View {
         ZStack(alignment: .topLeading) {
             ScrollView {
-                NowPlayingTabletPlayerColumn(song: song, layout: layout)
+                NowPlayingTabletPlayerColumn(page: $page, song: song, layout: layout)
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)

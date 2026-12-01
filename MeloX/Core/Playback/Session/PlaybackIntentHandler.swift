@@ -34,7 +34,7 @@ final class PlaybackIntentHandler: NSObject, @preconcurrency INPlayMediaIntentHa
             identifier: queueIdentifier,
             title: L10n.string("ui.player.continue_playing"),
             type: song.isPodcastProgram ? .podcastPlaylist : .playlist,
-            artwork: song.album?.artworkURL.flatMap { INImage(url: $0) },
+            artwork: artwork(for: song),
             artist: nil
         )
         let intent = INPlayMediaIntent(
@@ -54,6 +54,16 @@ final class PlaybackIntentHandler: NSObject, @preconcurrency INPlayMediaIntentHa
         }
     }
 
+    func confirm(intent: INPlayMediaIntent) async -> INPlayMediaIntentResponse {
+        guard Self.requestsResumeQueue(intent),
+              let song = player?.songForSystemPlayback else {
+            return INPlayMediaIntentResponse(code: .failure, userActivity: nil)
+        }
+        let response = INPlayMediaIntentResponse(code: .ready, userActivity: nil)
+        response.nowPlayingInfo = Self.nowPlayingInfo(for: song)
+        return response
+    }
+
     func handle(intent: INPlayMediaIntent) async -> INPlayMediaIntentResponse {
         guard Self.requestsResumeQueue(intent),
               await player?.playFromSystem() == true else {
@@ -61,8 +71,33 @@ final class PlaybackIntentHandler: NSObject, @preconcurrency INPlayMediaIntentHa
         }
 
         let response = INPlayMediaIntentResponse(code: .success, userActivity: nil)
-        response.nowPlayingInfo = MPNowPlayingInfoCenter.default().nowPlayingInfo
+        if let song = player?.currentSong {
+            response.nowPlayingInfo = Self.nowPlayingInfo(for: song)
+        }
         return response
+    }
+
+    private static func nowPlayingInfo(for song: Song) -> [String: Any] {
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: song.name,
+            MPMediaItemPropertyArtist: song.artistText,
+            MPMediaItemPropertyMediaType: song.isPodcastProgram
+                ? MPMediaType.podcast.rawValue : MPMediaType.music.rawValue,
+            MPMediaItemPropertyPlaybackDuration: TimeInterval(song.durationMS) / 1_000
+        ]
+        info[MPMediaItemPropertyAlbumTitle] = song.album?.name
+        info[MPMediaItemPropertyPodcastTitle] = song.podcastMetadata?.radioName
+        info[MPMediaItemPropertyArtwork] = artwork(for: song)
+        return info
+    }
+
+    private static func artwork(for song: Song) -> INImage? {
+        guard let url = song.album?.artworkURL else { return nil }
+        if url.isFileURL { return INImage(url: url) }
+        // A suggestion should be available even when the cover isn't cached.
+        guard let cached = URLCache.shared.cachedResponse(for: URLRequest(url: url)),
+              let thumbnail = ArtworkThumbnailEncoder.jpegData(from: cached.data) else { return nil }
+        return INImage(imageData: thumbnail)
     }
 
     private static func requestsResumeQueue(_ intent: INPlayMediaIntent) -> Bool {

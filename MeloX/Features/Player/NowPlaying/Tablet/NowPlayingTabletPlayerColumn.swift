@@ -6,6 +6,7 @@ struct NowPlayingTabletPlayerColumn: View {
     @Environment(PlayerStore.self) private var player
     @Environment(AppSettings.self) private var settings
 
+    @Binding var page: NowPlayingPage
     let song: Song
     let layout: NowPlayingTabletLayout
 
@@ -20,6 +21,7 @@ struct NowPlayingTabletPlayerColumn: View {
                 .opacity(showsMotion ? 0 : 1)
                 .accessibilityHidden(showsMotion)
                 .frame(width: layout.artworkSize, height: layout.artworkSize)
+                .modifier(NowPlayingArtworkPageToggle(page: $page, song: song))
                 .scaleEffect(isArtworkExpanded ? 1 : NowPlayingArtworkPage.pausedArtworkScale)
                 .frame(maxWidth: .infinity)
                 .padding(.top, layout.artworkTopInset)

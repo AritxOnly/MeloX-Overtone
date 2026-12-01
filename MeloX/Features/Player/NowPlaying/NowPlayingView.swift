@@ -311,11 +311,10 @@ struct NowPlayingView: View {
         ) {
             registerAppleMusicControlsActivity()
         }
-        .onAppear {
-            resetPodcastPageIfNeeded()
-        }
-        .onChange(of: player.currentSong?.id) {
-            resetPodcastPageIfNeeded()
+        .onChange(of: lyricsStore.availability(for: player.currentSong), initial: true) {
+            _, availability in
+            guard availability == .unavailable, page == .lyrics else { return }
+            pageTransition.reset(to: .artwork)
         }
     }
 
@@ -346,18 +345,6 @@ struct NowPlayingView: View {
         }
 
         await player.analyzeCurrentSongBeats()
-    }
-
-    private func resetPodcastPageIfNeeded() {
-        guard player.currentSong?.isPodcastProgram == true,
-              page == .lyrics else {
-            return
-        }
-        var transaction = Transaction(animation: nil)
-        transaction.disablesAnimations = true
-        withTransaction(transaction) {
-            pageTransition.reset(to: .artwork)
-        }
     }
 
     private func portraitContent(for song: Song) -> some View {
@@ -441,6 +428,7 @@ struct NowPlayingView: View {
         Binding(
             get: { page },
             set: { newPage in
+                guard newPage != .lyrics || lyricsStore.availability(for: player.currentSong) == .available else { return }
                 pageTransition.select(
                     newPage,
                     usesAppleMusicLyrics:
@@ -464,11 +452,11 @@ struct NowPlayingView: View {
     }
 
     private var lyrics: [LyricLine] {
-        lyricsStore.lyrics
+        lyricsStore.songID == player.currentSong?.id ? lyricsStore.lyrics : []
     }
 
     private var lyricError: String? {
-        lyricsStore.errorMessage
+        lyricsStore.songID == player.currentSong?.id ? lyricsStore.errorMessage : nil
     }
 
     private var keepsPlayerScreenAwake: Bool {
@@ -487,6 +475,7 @@ struct NowPlayingView: View {
     private var usesFullScreenTextPV: Bool {
         (!usesExpandedLayout || showsFullScreenLyrics)
             && page == .lyrics && settings.lyricsStyle == .textPV
+            && (lyricsStore.songID != player.currentSong?.id || lyricsStore.plainText == nil)
     }
 
     private var usesExpandedLayout: Bool {
@@ -561,7 +550,7 @@ struct NowPlayingView: View {
         }
         .overlay {
             GeometryReader { _ in
-                if portraitArtworkFrame.width > 0, !showsMotion {
+                if portraitArtworkFrame.width > 0 {
                     NowPlayingPortraitArtwork(
                         song: song,
                         isArtworkPage: page == .artwork
@@ -570,6 +559,8 @@ struct NowPlayingView: View {
                         width: portraitArtworkFrame.width,
                         height: portraitArtworkFrame.height
                     )
+                    .opacity(showsMotion ? 0 : 1)
+                    .modifier(NowPlayingArtworkPageToggle(page: pageSelection, song: song))
                     .position(
                         x:
                             portraitArtworkFrame.midX
@@ -585,7 +576,6 @@ struct NowPlayingView: View {
                                 .animation,
                         value: isPortraitArtworkExpanded
                     )
-                    .allowsHitTesting(false)
                 }
             }
             // Clip the moving cover first so its shadow can fade past the drag handle.

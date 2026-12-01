@@ -461,6 +461,8 @@ struct NowPlayingPageSelector: View {
                         systemImage: "quote.bubble",
                         accessibilityLabel: L10n.string("ui.settings.lyrics.title")
                     )
+                    .modifier(NowPlayingLyricsButtonAvailability(song: player.currentSong))
+                    .accessibilityIdentifier("player-page-lyrics")
 
                     if showsRoutePicker {
                         PlayerAirPlayButton()
@@ -547,6 +549,18 @@ struct NowPlayingPageSelector: View {
         .buttonStyle(.plain)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+struct NowPlayingLyricsButtonAvailability: ViewModifier {
+    @Environment(LyricsStore.self) private var lyrics
+    let song: Song?
+
+    func body(content: Content) -> some View {
+        let available = lyrics.availability(for: song) == .available
+        content
+            .disabled(!available)
+            .opacity(available ? 1 : 0.4)
     }
 }
 

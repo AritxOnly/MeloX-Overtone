@@ -1,6 +1,10 @@
 import Foundation
 import Observation
 
+enum LyricsAvailability {
+    case loading, available, unavailable
+}
+
 @MainActor
 @Observable
 final class LyricsStore {
@@ -10,6 +14,7 @@ final class LyricsStore {
     private(set) var source: LyricSource?
     private(set) var isLoading = false
     private(set) var errorMessage: String?
+    private var hasDisplayableLyrics = false
 
     @ObservationIgnored
     private let service: LyricsService
@@ -21,6 +26,13 @@ final class LyricsStore {
         self.service = service
     }
 
+    func availability(for song: Song?) -> LyricsAvailability {
+        guard let song, !song.isPodcastProgram else { return .unavailable }
+        guard songID == song.id else { return .loading }
+        if hasDisplayableLyrics { return .available }
+        return isLoading ? .loading : .unavailable
+    }
+
     func load(for song: Song?) async {
         loadGeneration += 1
         let generation = loadGeneration
@@ -29,6 +41,7 @@ final class LyricsStore {
         lyrics = []
         plainText = nil
         source = nil
+        hasDisplayableLyrics = false
         errorMessage = nil
         isLoading = song != nil
 
@@ -37,6 +50,7 @@ final class LyricsStore {
         #if DEBUG && targetEnvironment(simulator)
         if MeloXDesignPreview.isEnabled {
             lyrics = MeloXDesignPreview.lyricLines
+            hasDisplayableLyrics = !lyrics.isEmpty
             isLoading = false
             return
         }
@@ -49,18 +63,14 @@ final class LyricsStore {
                 guard let self, generation == self.loadGeneration else {
                     return
                 }
-                self.lyrics = update.lines
-                self.plainText = update.plainText
-                self.source = update.source
+                self.apply(update)
                 self.errorMessage = nil
-                self.isLoading = false
+                self.isLoading = !self.hasDisplayableLyrics
             }
             try Task.checkCancellation()
             guard generation == loadGeneration else { return }
 
-            lyrics = loaded.lines
-            plainText = loaded.plainText
-            source = loaded.source
+            apply(loaded)
             errorMessage = loaded.lines.isEmpty && loaded.plainText == nil
                 ? L10n.string("ui.error.lyrics.unavailable")
                 : nil
@@ -72,6 +82,17 @@ final class LyricsStore {
             errorMessage = error.localizedDescription
             isLoading = false
         }
+    }
+
+    private func apply(_ result: ResolvedLyrics) {
+        lyrics = result.lines
+        plainText = result.plainText
+        source = result.source
+        // The instrumental fallback contains a synthetic line for other lyric displays.
+        let instrumentalPlaceholder = result.isPureMusic && result.quality == .fallback
+        hasDisplayableLyrics = !instrumentalPlaceholder && (
+            !lyrics.isEmpty || plainText?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+        )
     }
 
     func fetch(for song: Song) async throws -> [LyricLine] {

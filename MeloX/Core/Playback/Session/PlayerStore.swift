@@ -352,7 +352,8 @@ final class PlayerStore {
             songs: snapshot.queue,
             currentIndex: snapshot.currentIndex,
             isShuffled: snapshot.isShuffled,
-            shuffledOrder: snapshot.shuffledOrder
+            shuffledOrder: snapshot.shuffledOrder,
+            albumTrackCount: snapshot.albumTrackCount ?? 0
         )
         currentSong = playbackQueue.currentSong
         duration = TimeInterval(currentSong?.durationMS ?? 0) / 1_000
@@ -543,6 +544,7 @@ final class PlayerStore {
         _ song: Song,
         in songs: [Song]? = nil,
         sourceID: Int? = nil,
+        isFullAlbum: Bool = false,
         startAt: TimeInterval = 0
     ) async {
         let formerQueueIDs = listenTogetherDisplaySongIDs
@@ -550,7 +552,7 @@ final class PlayerStore {
         isHeartModeActive = false
         if let songs, !songs.isEmpty {
             let index = songs.firstIndex(where: { $0.id == song.id }) ?? 0
-            playbackQueue.replace(with: songs, startingAt: index)
+            playbackQueue.replace(with: songs, startingAt: index, isFullAlbum: isFullAlbum)
             historySourceID = sourceID
         } else if let existingIndex = queue.firstIndex(where: { $0.id == song.id }) {
             _ = playbackQueue.select(index: existingIndex)
@@ -572,13 +574,14 @@ final class PlayerStore {
         )
     }
 
-    func playAll(_ songs: [Song], shuffled: Bool = false, sourceID: Int? = nil) async {
+    func playAll(_ songs: [Song], shuffled: Bool = false, sourceID: Int? = nil, isFullAlbum: Bool = false) async {
         await replaceQueueAndPlay(
             songs,
             sourceID: sourceID,
             activatesHeartMode: false,
             shuffled: shuffled,
-            donatesMediaSuggestion: true
+            donatesMediaSuggestion: true,
+            isFullAlbum: isFullAlbum
         )
     }
 
@@ -609,13 +612,14 @@ final class PlayerStore {
         sourceID: Int?,
         activatesHeartMode: Bool,
         shuffled: Bool? = nil,
-        donatesMediaSuggestion: Bool = false
+        donatesMediaSuggestion: Bool = false,
+        isFullAlbum: Bool = false
     ) async {
         guard !songs.isEmpty else { return }
         recordCurrentPlayback()
         let queueChanged = songs.map(\.id) != listenTogetherDisplaySongIDs
         let firstIndex = shuffled == true ? songs.indices.randomElement() ?? 0 : 0
-        playbackQueue.replace(with: songs, startingAt: firstIndex, shuffled: shuffled)
+        playbackQueue.replace(with: songs, startingAt: firstIndex, shuffled: shuffled, isFullAlbum: isFullAlbum)
         if let shuffled {
             if isListenTogetherSessionActive { listenTogetherPlayModeTouched = true }
             if repeatMode == .one { repeatMode = .off }
@@ -663,6 +667,20 @@ final class PlayerStore {
         onListenTogetherTransport?(shouldPlay ? .play : .pause, currentSong?.id)
     }
 
+    private var systemPlaybackFallback: [Song] {
+        library.recentSongs.isEmpty ? downloads.downloadedSongs : library.recentSongs
+    }
+
+    /// Siri can request a preview before the UI restores the queue.
+    var songForSystemPlayback: Song? {
+        if let song = currentSong ?? playbackQueue.currentSong { return song }
+        if !hasRestoredPlayback, let snapshot = persistence.load(), !snapshot.queue.isEmpty {
+            let index = min(max(snapshot.currentIndex, 0), snapshot.queue.count - 1)
+            return snapshot.queue[index]
+        }
+        return systemPlaybackFallback.first
+    }
+
     @discardableResult
     func playFromSystem() async -> Bool {
         if restoreQueueIfNeeded() {
@@ -680,7 +698,7 @@ final class PlayerStore {
             hasReceivedSystemPlayRequest = true
             await loadCurrentSong(autoplay: true, reportsToRoom: true)
         } else {
-            let songs = library.recentSongs.isEmpty ? downloads.downloadedSongs : library.recentSongs
+            let songs = systemPlaybackFallback
             guard !songs.isEmpty else { return false }
             hasReceivedSystemPlayRequest = true
             await replaceQueueAndPlay(songs, sourceID: nil, activatesHeartMode: false)
@@ -1936,6 +1954,7 @@ final class PlayerStore {
                 repeatMode: repeatMode.rawValue,
                 isShuffled: isShuffled,
                 shuffledOrder: playbackQueue.persistedShuffleOrder,
+                albumTrackCount: playbackQueue.albumTrackCount,
                 volume: volume,
                 historySourceID: historySourceID,
                 heartModeEnabled: isHeartModeActive,
@@ -2002,20 +2021,29 @@ final class PlayerStore {
             let recommendations = try await api.similarSongs(
                 id: currentSong.id
             )
-            guard isAutoplayEnabled else { return }
+            guard isAutoplayEnabled, self.currentSong?.id == currentSong.id,
+                  playbackQueue.upcomingIndices(wraps: false).isEmpty else { return }
             let existingSongIDs = Set(queue.map(\.id))
             let newSongs = recommendations.filter {
                 !existingSongIDs.contains($0.id)
             }
+            guard !newSongs.isEmpty else { return }
+            // A repeat-all handoff to the first album track may already be queued.
+            cancelAutoMixPreparation()
             playbackQueue.append(
                 contentsOf: Array(newSongs.prefix(25))
             )
             persistSnapshot()
+            prepareAutoMixIfNeeded()
         } catch is CancellationError {
             return
         } catch {
             return
         }
+    }
+
+    private var shouldMixNextTransition: Bool {
+        isAutoMixEnabled && !playbackQueue.preservesAlbumTransition
     }
 
     private func prepareAutoMixIfNeeded() {
@@ -2033,12 +2061,10 @@ final class PlayerStore {
                 _ = try? await api.playbackSource(for: nextSong)
             }
         }
-        if !isAutoMixEnabled {
+        if !shouldMixNextTransition {
             guard gaplessPreparation == nil, duration > 0,
-                  duration - estimatedProgress() <= (api.isCellularData ? 45 : 90) else { return }
-        }
-        if !isAutoMixEnabled {
-            guard let currentSong, let nextSong, nextSong.id > 0,
+                  duration - estimatedProgress() <= (api.isCellularData ? 45 : 90),
+                  let currentSong, let nextSong, nextSong.id > 0,
                   !currentSong.isPodcastProgram, !nextSong.isPodcastProgram else { return }
             gaplessPreparation = Task { @MainActor [weak self] in
                 guard let self else { return }
@@ -2050,7 +2076,7 @@ final class PlayerStore {
                     guard let remote = try? await api.playbackSource(for: nextSong) else { return }
                     source = remote
                 }
-                guard !Task.isCancelled, !isAutoMixEnabled, !isListenTogetherSessionActive,
+                guard !Task.isCancelled, !shouldMixNextTransition, !isListenTogetherSessionActive,
                       repeatMode != .one, self.currentSong?.id == currentSong.id,
                       upcomingQueueIndices.first.map({ queue[$0].id }) == nextSong.id else { return }
                 await engine.enqueue(PreparedAutoMixContext(
@@ -2062,8 +2088,7 @@ final class PlayerStore {
         }
         autoMixCoordinator.prepareIfNeeded(
             isEnabled:
-                isAutoMixEnabled
-                && currentSong?.isPodcastProgram != true
+                currentSong?.isPodcastProgram != true
                 && nextSong?.isPodcastProgram != true,
             isPlaying: isPlaying,
             repeatsCurrentSong: repeatMode == .one,

@@ -39,7 +39,7 @@ struct NowPlayingAdaptiveView: View {
             let layout = NowPlayingTabletLayout(viewport: proxy.size, fillsRegion: true)
 
             ScrollView {
-                NowPlayingTabletPlayerColumn(song: song, layout: layout)
+                NowPlayingTabletPlayerColumn(page: $page, song: song, layout: layout)
                     .frame(width: layout.playerWidth)
                     .frame(maxWidth: .infinity)
             }
@@ -108,6 +108,7 @@ struct NowPlayingAdaptiveView: View {
         if !song.isPodcastProgram {
             ToolbarItem(placement: .bottomBar) {
                 pageButton(.lyrics, title: "ui.settings.lyrics.title", systemImage: "quote.bubble")
+                    .modifier(NowPlayingLyricsButtonAvailability(song: song))
             }
             .visibilityPriority(.high)
         }

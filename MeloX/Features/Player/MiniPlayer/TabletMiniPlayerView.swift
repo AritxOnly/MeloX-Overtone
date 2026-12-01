@@ -37,6 +37,7 @@ struct TabletMiniPlayerView: View {
                         }
                         .accessibilityLabel("ui.settings.lyrics.title")
                         .accessibilityIdentifier("tablet-mini-lyrics")
+                        .modifier(NowPlayingLyricsButtonAvailability(song: song))
                     }
 
                     Button {

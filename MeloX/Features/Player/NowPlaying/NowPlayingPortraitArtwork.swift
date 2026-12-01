@@ -4,6 +4,38 @@ enum NowPlayingPortraitCoordinateSpace {
     static let name = "nowPlayingPortraitPageContent"
 }
 
+struct NowPlayingArtworkPageToggle: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(LyricsStore.self) private var lyrics
+    @Binding var page: NowPlayingPage
+    let song: Song
+
+    func body(content: Content) -> some View {
+        let canToggle = page == .lyrics
+            || (page == .artwork && lyrics.availability(for: song) == .available)
+        content
+            .allowsHitTesting(false)
+            .accessibilityHidden(canToggle)
+            .overlay {
+                if canToggle {
+                    let destination: NowPlayingPage = page == .lyrics ? .artwork : .lyrics
+                    Button {
+                        withAnimation(reduceMotion ? nil : NowPlayingPageTransition.selectionAnimation(from: page, to: destination)) {
+                            page = destination
+                        }
+                    } label: {
+                        Color.clear.contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(destination == .lyrics
+                        ? L10n.string("ui.settings.lyrics.title")
+                        : L10n.format("ui.song.artwork_accessibility", song.name))
+                    .accessibilityIdentifier(destination == .lyrics ? "player-artwork-show-lyrics" : "player-artwork-show-cover")
+                }
+            }
+    }
+}
+
 struct NowPlayingPortraitArtwork: View {
     @Environment(\.accessibilityReduceMotion)
     private var accessibilityReduceMotion

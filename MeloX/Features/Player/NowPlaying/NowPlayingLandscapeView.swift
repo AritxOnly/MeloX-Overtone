@@ -62,8 +62,6 @@ struct NowPlayingLandscapeView: View {
 
                 HStack(spacing: landscapeSpacing(for: proxy.size.width)) {
                     artwork(side: artworkSide)
-                        .opacity(showsMotion ? 0 : 1)
-                        .accessibilityHidden(showsMotion)
 
                     rightPanel
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -94,6 +92,10 @@ struct NowPlayingLandscapeView: View {
     private func artwork(side: CGFloat) -> some View {
         ArtworkImage(url: song.album?.artworkURL, cornerRadius: 12)
             .frame(width: side, height: side)
+            .opacity(showsMotion ? 0 : 1)
+            .accessibilityElement()
+            .accessibilityLabel(L10n.format("ui.song.artwork_accessibility", song.name))
+            .modifier(NowPlayingArtworkPageToggle(page: $page, song: song))
             .scaleEffect(player.isPlaying || !settings.shrinksPausedArtwork ? 1 : 0.9)
             .shadow(
                 color: .black.opacity(
@@ -103,8 +105,6 @@ struct NowPlayingLandscapeView: View {
                 y: player.isPlaying ? 12 : 7
             )
             .animation(.smooth(duration: 0.45), value: player.isPlaying)
-            .accessibilityElement()
-            .accessibilityLabel(L10n.format("ui.song.artwork_accessibility", song.name))
     }
 
     private var rightPanel: some View {

@@ -11,6 +11,7 @@ struct NowPlayingTabletPageSwitcher: View {
         HStack(spacing: 0) {
             if player.currentSong?.isPodcastProgram != true {
                 switchButton(.lyrics, systemImage: "quote.bubble", title: "ui.settings.lyrics.title")
+                    .modifier(NowPlayingLyricsButtonAvailability(song: player.currentSong))
             }
 
             switchButton(.queue, systemImage: "list.bullet", title: "ui.player.queue")

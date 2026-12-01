@@ -36,7 +36,7 @@ struct AlbumDetailContent: View {
                 onToggleSaved: onToggleSubscription,
                 onPlayAll: { shuffled in
                     library.recordCollectionPlayback(.album(album))
-                    await player.playAll(songs, shuffled: shuffled, sourceID: album.id)
+                    await player.playAll(songs, shuffled: shuffled, sourceID: album.id, isFullAlbum: true)
                 }
             )
 
@@ -44,7 +44,7 @@ struct AlbumDetailContent: View {
             MusicCollectionTrackContent(
                 tracks: filteredTracks,
                 sourceID: album.id,
-                style: .album(artists: album.artists),
+                style: .album(artists: album.artists, trackCount: songs.count),
                 loadingTitle: L10n.string("ui.album.loading"),
                 isLoading: isLoading,
                 failureMessage: failureMessage,
