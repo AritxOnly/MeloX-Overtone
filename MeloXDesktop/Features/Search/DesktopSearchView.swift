@@ -61,7 +61,10 @@ private final class DesktopSearchStore {
             if requestedSource == .catalog {
                 loadedPayload = try await MusicSourceLibrary.shared.catalogSearch(
                     keyword, kind: requestedKind, limit: 60, order: order, api: model.api
-                )
+                ) { songs in
+                    guard !Task.isCancelled, self.activeSearchID == searchID else { return }
+                    self.payload = SearchPayload(songs: songs, albums: nil, artists: nil, playlists: nil, podcasts: nil)
+                }
             } else {
                 loadedPayload = libraryPayload(
                     matching: keyword,

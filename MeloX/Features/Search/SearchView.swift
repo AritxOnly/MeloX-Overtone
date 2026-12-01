@@ -221,19 +221,16 @@ struct SearchView: View {
             }
             .buttonStyle(.plain)
         case .song(let song):
-            if let ref = song.musicSource {
-                MusicSourceSongRow(song: song, reference: ref) {
-                    remember(item)
-                    Task { await player.play(song, in: queue) }
-                }
-            } else {
-                TrackRowView(song: song, showsArtwork: true,
-                             subtitleOverride: L10n.string("ui.common.song") + " · " + song.artistText) {
-                    remember(item)
-                    Task { await player.play(song, in: queue) }
-                }
-                .songSwipeActions(song)
+            let provider = song.musicSource.flatMap { ref in
+                MusicSourceLibrary.shared.packages.first { $0.id == ref.packageID }?.manifest.name ?? ref.providerID
             }
+            let subtitle = [L10n.string("ui.common.song"), song.artistText, provider]
+                .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+            TrackRowView(song: song, showsArtwork: true, subtitleOverride: subtitle) {
+                remember(item)
+                Task { await player.play(song, in: queue) }
+            }
+            .songSwipeActions(song)
         case .artist(let artist):
             mediaRow(item, route: .artist(artist.id), artwork: artist.artworkURL,
                      type: "ui.common.artist", circular: true)

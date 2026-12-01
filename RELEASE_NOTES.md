@@ -4,13 +4,13 @@
 
 ### 简体中文
 
-- 艺人封面底部重新渐隐到页面背景。播放和暂停按钮采用实色，右上角工具栏图标随浅色或深色外观切换。
-- 置顶的最新专辑卡片改用更大的圆角，并移除了描边。
+- 搜索时，歌曲、艺人和专辑等结果会在返回后显示。将其他音源设为首选时，也能同时看到网易云的歌曲。
+- 各音源的歌曲使用相同的结果行，显示封面和播放状态。第三方歌曲保留来源标记。
 
 ### English
 
-- Artist portraits fade into the page background again. Play and pause use a solid button, and the top-right toolbar icons adapt to light and dark appearance.
-- The latest release card on artist pages has rounder corners and a borderless design.
+- Songs, artists, albums, and other search results appear as they arrive. Choosing another music source as your default also includes songs from NetEase.
+- Songs from every source now use the same search row with artwork and playback status. Third-party songs also show their source.
 
 ## macOS
 

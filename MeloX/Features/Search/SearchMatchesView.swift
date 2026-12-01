@@ -7,10 +7,16 @@ struct SearchMatchesView<Row: View>: View {
     @ViewBuilder let row: (SearchItem, [Song]) -> Row
 
     @Environment(NeteaseAPI.self) private var api
-    @State private var items: [SearchItem] = []
+    @State private var matches: [SearchKind: [SearchItem]] = [:]
     @State private var suggestions: [String] = []
     @State private var phase = LoadingPhase.loading
     @State private var retry = 0
+
+    private var items: [SearchItem] {
+        let groups = input.kinds.map { matches[$0] ?? [] }
+        let mixed = groups.count == 1 ? (groups.first ?? []) : SearchItem.bestMatches(groups, query: input.query)
+        return input.preview ? Array(mixed.prefix(6)) : mixed
+    }
 
     var body: some View {
         let queue = items.compactMap(\.song)
@@ -61,24 +67,22 @@ struct SearchMatchesView<Row: View>: View {
                     phase = .failed(L10n.string("ui.clipboard.error.song_not_found"))
                     return
                 }
-                items = [.song(song)]
+                matches = [.songs: [.song(song)]]
             } else if input.preview && !input.suggestions {
                 suggestions = [input.query]
             } else {
                 if input.preview { try await Task.sleep(for: .milliseconds(250)) }
-                let groups: [[SearchItem]]
                 if let snapshot {
-                    groups = try await snapshot.matches(query: input.query, kinds: input.kinds)
+                    let groups = try await snapshot.matches(query: input.query, kinds: input.kinds)
+                    try Task.checkCancellation()
+                    matches = Dictionary(uniqueKeysWithValues: zip(input.kinds, groups))
+                    if input.preview {
+                        var seen = Set<String>()
+                        let mixed = SearchItem.bestMatches(groups, query: input.query)
+                        suggestions = Array(mixed.map(\.title).filter { seen.insert($0.lowercased()).inserted }.prefix(3))
+                    }
                 } else {
-                    groups = try await catalogGroups()
-                }
-                try Task.checkCancellation()
-                let mixed = input.kinds.count == 1 ? (groups.first ?? []) :
-                    SearchItem.bestMatches(groups, query: input.query)
-                items = input.preview ? Array(mixed.prefix(6)) : mixed
-                if input.library && input.preview {
-                    var seen = Set<String>()
-                    suggestions = Array(mixed.map(\.title).filter { seen.insert($0.lowercased()).inserted }.prefix(3))
+                    try await loadCatalog()
                 }
             }
             phase = .loaded
@@ -88,23 +92,31 @@ struct SearchMatchesView<Row: View>: View {
         }
     }
 
-    private func catalogGroups() async throws -> [[SearchItem]] {
-        var payloads: [SearchKind: SearchPayload] = [:]
+    private func loadCatalog() async throws {
         var failure: Error?
         await withTaskGroup(of: (SearchKind, Result<SearchPayload, Error>).self) { group in
             for kind in input.kinds {
                 if !input.preview, let saved = cache.value(for: input.query, kind: kind, order: input.sourceOrder) {
-                    payloads[kind] = saved
+                    matches[kind] = SearchItem.results(saved, kind: kind)
                     continue
                 }
                 group.addTask { @MainActor in
                     do {
                         let payload = try await MusicSourceLibrary.shared.catalogSearch(
-                            input.query, kind: kind, limit: input.preview ? 3 : 30, order: input.sourceOrder, api: api
+                            input.query, kind: kind, limit: input.preview ? 3 : 30, order: input.sourceOrder, api: api,
+                            onPartialSongs: { songs in
+                                guard !Task.isCancelled else { return }
+                                matches[.songs] = songs.map(SearchItem.song)
+                            }
                         )
-                        guard kind == .songs, let songs = payload.songs, songs.first?.musicSource == nil,
-                              songs.contains(where: { $0.album?.artworkURL == nil }),
-                              let details = try? await api.songDetails(ids: songs.map(\.id)) else {
+                        try Task.checkCancellation()
+                        guard kind == .songs, let songs = payload.songs else { return (kind, .success(payload)) }
+                        let missingIDs = songs.filter {
+                            $0.musicSource == nil && $0.id > 0 && $0.album?.artworkURL == nil
+                        }.map(\.id)
+                        guard !missingIDs.isEmpty else { return (kind, .success(payload)) }
+                        matches[.songs] = songs.map(SearchItem.song)
+                        guard let details = try? await api.songDetails(ids: missingIDs) else {
                             return (kind, .success(payload))
                         }
                         let byID = Dictionary(details.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -119,18 +131,17 @@ struct SearchMatchesView<Row: View>: View {
                 guard !Task.isCancelled else { continue }
                 switch result {
                 case .success(let payload):
-                    payloads[kind] = payload
-                    if !input.preview { cache.insert(payload, for: input.query, kind: kind, order: input.sourceOrder) }
+                    let results = SearchItem.results(payload, kind: kind)
+                    matches[kind] = results
+                    if !input.preview && !results.isEmpty {
+                        cache.insert(payload, for: input.query, kind: kind, order: input.sourceOrder)
+                    }
                 case .failure(let error):
                     failure = error
                 }
             }
         }
         try Task.checkCancellation()
-        let groups = input.kinds.map { kind in
-            payloads[kind].map { SearchItem.results($0, kind: kind) } ?? []
-        }
-        if groups.allSatisfy(\.isEmpty), let failure { throw failure }
-        return groups
+        if items.isEmpty, let failure { throw failure }
     }
 }

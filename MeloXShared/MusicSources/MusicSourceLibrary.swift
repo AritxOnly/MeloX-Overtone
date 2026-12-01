@@ -32,9 +32,9 @@ final class MusicSourceLibrary {
     }
 
     func catalogSearch(_ query: String, kind: SearchKind, limit: Int, order: MusicSourceOrder,
-                       api: NeteaseAPI) async throws -> SearchPayload {
+                       api: NeteaseAPI, onPartialSongs: (@MainActor ([Song]) -> Void)? = nil) async throws -> SearchPayload {
         guard kind == .songs else { return try await api.search(query, kind: kind, limit: limit) }
-        let songs = try await order.firstSongs { id in
+        let songs = try await order.searchSongs(limit: limit, onPartial: onPartialSongs) { id in
             try await self.songs(matching: query, in: id, limit: limit, api: api)
         }
         return SearchPayload(songs: songs, albums: nil, artists: nil, playlists: nil, podcasts: nil)
