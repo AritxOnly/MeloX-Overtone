@@ -5,10 +5,11 @@ struct ArtistLatestReleaseCard: View {
 
     var body: some View {
         let route = MusicRoute.album(album)
+        let shape = RoundedRectangle(cornerRadius: 30, style: .continuous)
 
         NavigationLink(value: route) {
             HStack(spacing: 14) {
-                ArtworkImage(url: album.artworkURL, cornerRadius: 12)
+                ArtworkImage(url: album.artworkURL, cornerRadius: 16)
                     .frame(width: 96, height: 96)
 
                 VStack(alignment: .leading, spacing: 4) {
@@ -35,15 +36,8 @@ struct ArtistLatestReleaseCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(14)
-            .background(
-                Color.primary.opacity(0.09),
-                in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(Color.primary.opacity(0.12), lineWidth: 0.75)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .background(Color.primary.opacity(0.09), in: shape)
+            .contentShape(shape)
         }
         .buttonStyle(.plain)
         .musicMatchedTransitionSource(for: route)

@@ -4,17 +4,13 @@
 
 ### 简体中文
 
-- 点按播放页的大封面可打开歌词，再点歌词页封面即可返回。当前歌曲没有歌词时，歌词按钮会置灰。
-- 专辑列表中的长歌名会换行，曲目行也会随之增高。
-- 按原顺序播放整张专辑时会跳过自动混音，保留曲目之间原有的衔接。切换为随机播放后会使用你的自动混音设置。
-- 修复了 Siri 播放建议的媒体类型和中英文本地化。系统查询可续播内容时，弦外会提供当前曲目信息。
+- 艺人封面底部重新渐隐到页面背景。播放和暂停按钮采用实色，右上角工具栏图标随浅色或深色外观切换。
+- 置顶的最新专辑卡片改用更大的圆角，并移除了描边。
 
 ### English
 
-- Tap the large cover in Now Playing to open lyrics, then tap the cover in the lyrics view to return. The lyrics button dims when a track has no lyrics.
-- Album track rows now grow to give long titles room to wrap onto a second line.
-- Playing a full album in order preserves its original transitions. Shuffle playback follows your AutoMix setting.
-- Fixed the media type and English and Simplified Chinese text for Siri playback suggestions. Overtone now provides track details when Siri asks what it can resume.
+- Artist portraits fade into the page background again. Play and pause use a solid button, and the top-right toolbar icons adapt to light and dark appearance.
+- The latest release card on artist pages has rounder corners and a borderless design.
 
 ## macOS
 
