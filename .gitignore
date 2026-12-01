@@ -2,6 +2,7 @@
 __pycache__/
 /build
 AGENTS.md
+!/AGENTS.md
 vendor/QRCode/build/
 
 # Local TestFlight signing/upload tool and credentials
