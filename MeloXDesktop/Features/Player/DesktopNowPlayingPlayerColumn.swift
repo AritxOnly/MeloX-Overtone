@@ -108,7 +108,7 @@ struct DesktopNowPlayingPlayerColumn: View {
             .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .modifier(DesktopNowPlayingCircularGlass())
+        .modifier(DesktopNowPlayingCircularGlass(scale: elementScale))
     }
 
     private func playerMenu(elementScale: CGFloat) -> some View {
@@ -175,6 +175,6 @@ struct DesktopNowPlayingPlayerColumn: View {
         .fixedSize()
         .tint(.white)
         .foregroundStyle(.white)
-        .modifier(DesktopNowPlayingCircularGlass())
+        .modifier(DesktopNowPlayingCircularGlass(scale: elementScale))
     }
 }
