@@ -16,7 +16,8 @@ enum WatchLyricRomanizationAligner {
 
     static func units(
         for line: WatchLyricLine,
-        activeSyllables: [WatchLyricSyllable]
+        activeSyllables: [WatchLyricSyllable],
+        usesReadingAlignment: Bool = false
     ) -> [WatchLyricRubyUnit] {
         guard let romanization = normalized(line.romanization) else {
             return []
@@ -26,14 +27,25 @@ enum WatchLyricRomanizationAligner {
             originalText: line.text,
             romanization: romanization,
             originalSyllables: activeSyllables,
-            romanizationSyllables: line.romanizationSyllables
+            romanizationSyllables: line.romanizationSyllables,
+            usesReadingAlignment: usesReadingAlignment
         )
         if let cached = cache[key] {
             return cached
         }
 
         let drafts: [UnitDraft]
-        if let timed = timedUnits(
+        if usesReadingAlignment,
+           let reading = readingAlignedUnits(
+               originalText: line.text,
+               originalSyllables: activeSyllables,
+               annotations: readingTokens(
+                   syllables: line.romanizationSyllables,
+                   fallback: romanization
+               )
+           ) {
+            drafts = reading
+        } else if let timed = timedUnits(
             originals: activeSyllables,
             romanizations: line.romanizationSyllables
         ) {
@@ -41,7 +53,8 @@ enum WatchLyricRomanizationAligner {
         } else if let segmented = segmentedUnits(
             originalText: line.text,
             originalSyllables: activeSyllables,
-            romanization: romanization
+            romanization: romanization,
+            usesReadingAlignment: usesReadingAlignment
         ) {
             drafts = segmented
         } else {
@@ -219,12 +232,22 @@ enum WatchLyricRomanizationAligner {
     private static func segmentedUnits(
         originalText: String,
         originalSyllables: [WatchLyricSyllable],
-        romanization: String
+        romanization: String,
+        usesReadingAlignment: Bool
     ) -> [UnitDraft]? {
         let tokens = romanization
             .split(whereSeparator: \.isWhitespace)
             .map(String.init)
         guard !tokens.isEmpty else { return nil }
+
+        if usesReadingAlignment,
+           let readingUnits = readingAlignedUnits(
+               originalText: originalText,
+               originalSyllables: originalSyllables,
+               annotations: tokens
+           ) {
+            return readingUnits
+        }
 
         if let punctuationAwareUnits = punctuationAwareUnits(
             originalText: originalText,
@@ -299,6 +322,53 @@ enum WatchLyricRomanizationAligner {
             originalText: originalText,
             originalSyllables: originalSyllables,
             annotations: tokens
+        )
+    }
+
+
+    /// Romanization syllables as authored by the source. They are preferred
+    /// over splitting the joined line text, which may carry no spaces.
+    private static func readingTokens(
+        syllables: [WatchLyricSyllable],
+        fallback romanization: String
+    ) -> [String] {
+        let authored = syllables
+            .flatMap { $0.text.split(whereSeparator: \.isWhitespace) }
+            .map(String.init)
+        if !authored.isEmpty { return authored }
+        return romanization
+            .split(whereSeparator: \.isWhitespace)
+            .map(String.init)
+    }
+
+    /// Places the source's romanization syllables under Japanese words using
+    /// the system dictionary's reading. Falls back to the caller's other
+    /// strategies when the dictionary disagrees with the sung reading.
+    private static func readingAlignedUnits(
+        originalText: String,
+        originalSyllables: [WatchLyricSyllable],
+        annotations: [String]
+    ) -> [UnitDraft]? {
+        guard let groups = WatchJapaneseReadingRomanizationAligner.groups(
+            text: originalText,
+            tokens: annotations
+        ) else {
+            return nil
+        }
+
+        var ranges: [Range<Int>] = []
+        var groupedAnnotations: [String] = []
+        for group in groups {
+            ranges.append(group.range)
+            groupedAnnotations.append(
+                group.tokens.joined(separator: " ")
+            )
+        }
+        return units(
+            originalText: originalText,
+            originalSyllables: originalSyllables,
+            ranges: ranges,
+            annotations: groupedAnnotations
         )
     }
 
@@ -1182,5 +1252,6 @@ private extension WatchLyricRomanizationAligner {
         let romanization: String
         let originalSyllables: [WatchLyricSyllable]
         let romanizationSyllables: [WatchLyricSyllable]
+        let usesReadingAlignment: Bool
     }
 }
