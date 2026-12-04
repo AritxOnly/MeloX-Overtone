@@ -216,6 +216,8 @@ final class AppSettings {
             "lyricsRomanizationOpacity"
         static let lyricsRomanizationDisplayMode =
             "lyricsRomanizationDisplayMode"
+        static let lyricsRomanizationReadingAlignment =
+            "lyricsRomanizationReadingAlignment"
         static let lyricsTranslationEnabled = "lyricsTranslationEnabled"
         static let lyricsTranslationDisplayMode = "lyricsTranslationDisplayMode"
         static let lyricsTranslationFontScale = "lyricsTranslationFontScale"
@@ -792,6 +794,15 @@ final class AppSettings {
             defaults.set(
                 lyricsRomanizationDisplayMode.rawValue,
                 forKey: Key.lyricsRomanizationDisplayMode
+            )
+        }
+    }
+
+    var lyricsRomanizationReadingAlignment: Bool {
+        didSet {
+            defaults.set(
+                lyricsRomanizationReadingAlignment,
+                forKey: Key.lyricsRomanizationReadingAlignment
             )
         }
     }
@@ -1383,6 +1394,9 @@ final class AppSettings {
                 forKey: Key.lyricsRomanizationDisplayMode
             ) ?? ""
         ) ?? .allLines
+        lyricsRomanizationReadingAlignment = defaults.object(
+            forKey: Key.lyricsRomanizationReadingAlignment
+        ) as? Bool ?? true
         lyricsTranslationEnabled = defaults.object(forKey: Key.lyricsTranslationEnabled) as? Bool ?? true
         lyricsTranslationDisplayMode = LyricsTranslationDisplayMode(
             rawValue: defaults.string(forKey: Key.lyricsTranslationDisplayMode) ?? ""

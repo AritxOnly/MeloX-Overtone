@@ -7,9 +7,9 @@ struct DesktopLyricsAppearanceSettingsView: View {
         @Bindable var settings = model.settings
         @Bindable var appleMusicLyrics = model.settings.appleMusicLyrics
 
-        ScrollView {
+        Group {
             Form {
-                Section("ui.settings.lyrics.appearance.section.typography") {
+                Section {
                     LabeledContent("ui.settings.lyrics.appearance.style", value: LyricsStyle.appleMusic.title)
 
                     Picker(
@@ -53,10 +53,10 @@ struct DesktopLyricsAppearanceSettingsView: View {
                             }
                         }
                     }
-
-                    Text(appleMusicLyrics.motionPreset.description)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                } header: {
+                    Text("ui.settings.lyrics.appearance.section.typography")
+                } footer: {
+                    SettingsNote(text: appleMusicLyrics.motionPreset.description)
                 }
 
                 Section("ui.settings.lyrics.appearance.section.apple_music_layout") {
@@ -185,8 +185,7 @@ struct DesktopLyricsAppearanceSettingsView: View {
                     }
                 }
             }
-            .formStyle(.columns)
-            .padding()
+            .formStyle(.grouped)
         }
         .scrollIndicators(.automatic)
     }
