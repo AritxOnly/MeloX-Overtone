@@ -8,7 +8,7 @@ struct DesktopLyricsExtensionsSettingsView: View {
         @Bindable var floating = model.settings.floatingLyrics
         @Bindable var notifications = model.settings.lyricsNotifications
 
-        ScrollView {
+        Group {
             Form {
                 Section("ui.floating_lyrics.title") {
                     Toggle(
@@ -129,8 +129,7 @@ struct DesktopLyricsExtensionsSettingsView: View {
                     )
                 }
             }
-            .formStyle(.columns)
-            .padding()
+            .formStyle(.grouped)
         }
         .scrollIndicators(.automatic)
         .onChange(of: notifications.showsArtwork) { _, _ in
