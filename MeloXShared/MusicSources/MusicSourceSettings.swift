@@ -20,6 +20,7 @@ struct MusicSourceSettingsSection: View {
                         get: { !library.disabled.contains(package.id) },
                         set: { library.setEnabled($0, id: package.id) }
                     ))
+                    Spacer(minLength: 12)
                     Button("ui.sources.configure", systemImage: "info.circle") { editing = package }
                         .labelStyle(.iconOnly).buttonStyle(.borderless)
                 }
