@@ -78,6 +78,8 @@ struct SynchronizedLyricTextLayout {
             fontWeight: fontWeight,
             includesRomanization: includesRomanization,
             showsRomanization: showsRomanization,
+            usesRomanizationReadingAlignment:
+                usesRomanizationReadingAlignment,
             layoutWidth: layoutWidth,
             promotedLayoutScale: promotedLayoutScale,
             playbackScaleRange: playbackScaleRange,
