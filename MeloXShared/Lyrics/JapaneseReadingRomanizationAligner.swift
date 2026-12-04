@@ -26,7 +26,12 @@ nonisolated enum JapaneseReadingRomanizationAligner {
             return nil
         }
 
-        let segments = dictionarySegments(in: text, characters: characters)
+        let annotations = furiganaRanges(in: characters)
+        let annotatedIndices = Set(annotations.flatMap { Array($0) })
+        let segments = dictionarySegments(
+            characters: characters,
+            annotations: annotations
+        )
         guard segments.contains(where: { !$0.readings.isEmpty }) else {
             return nil
         }
@@ -40,7 +45,11 @@ nonisolated enum JapaneseReadingRomanizationAligner {
 
         return movingSokuonForward(coarseGroups, characters: characters)
             .flatMap { group in
-                refine(group, characters: characters) ?? [group]
+                refine(
+                    group,
+                    characters: characters,
+                    annotatedIndices: annotatedIndices
+                ) ?? [group]
             }
     }
 
@@ -98,19 +107,60 @@ nonisolated enum JapaneseReadingRomanizationAligner {
         var containsKanji: Bool
     }
 
+    /// Inline furigana such as 耳(みみ): a run of kana in parentheses right
+    /// after a kanji. It restates the reading of that kanji, so it must not
+    /// be read as another word nor take romanization of its own.
+    private static func furiganaRanges(
+        in characters: [Character]
+    ) -> [Range<Int>] {
+        var result: [Range<Int>] = []
+        var index = 1
+        while index < characters.count {
+            guard "(（".contains(characters[index]),
+                  isKanji(characters[index - 1]) else {
+                index += 1
+                continue
+            }
+            var closing = index + 1
+            while closing < characters.count, isKana(characters[closing]) {
+                closing += 1
+            }
+            if closing > index + 1,
+               closing < characters.count,
+               ")）".contains(characters[closing]) {
+                result.append(index..<(closing + 1))
+                index = closing + 1
+            } else {
+                index += 1
+            }
+        }
+        return result
+    }
+
     private static func dictionarySegments(
-        in text: String,
-        characters: [Character]
+        characters: [Character],
+        annotations: [Range<Int>]
     ) -> [Segment] {
+        // Tokenize the text without furigana, then map back to the original
+        // offsets. Furigana is left between words as unread text, or inside
+        // the word it annotates.
+        let annotated = Set(annotations.flatMap { Array($0) })
+        let originalIndices = characters.indices.filter {
+            !annotated.contains($0)
+        }
+        let strippedCharacters = originalIndices.map { characters[$0] }
+        let text = String(strippedCharacters)
+        guard !strippedCharacters.isEmpty else { return [] }
+
         // Map UTF-16 offsets (used by CFStringTokenizer) to Character offsets.
         var characterIndexByUTF16Offset: [Int] = []
         characterIndexByUTF16Offset.reserveCapacity(text.utf16.count + 1)
-        for (index, character) in characters.enumerated() {
+        for (index, character) in strippedCharacters.enumerated() {
             for _ in 0..<character.utf16.count {
                 characterIndexByUTF16Offset.append(index)
             }
         }
-        characterIndexByUTF16Offset.append(characters.count)
+        characterIndexByUTF16Offset.append(strippedCharacters.count)
 
         func characterIndex(utf16Offset: Int) -> Int {
             characterIndexByUTF16Offset[
@@ -144,27 +194,40 @@ nonisolated enum JapaneseReadingRomanizationAligner {
 
         while CFStringTokenizerAdvanceToNextToken(tokenizer) != [] {
             let tokenRange = CFStringTokenizerGetCurrentTokenRange(tokenizer)
-            let lowerBound = characterIndex(utf16Offset: tokenRange.location)
-            let upperBound = characterIndex(
+            let strippedLowerBound = characterIndex(
+                utf16Offset: tokenRange.location
+            )
+            let strippedUpperBound = characterIndex(
                 utf16Offset: tokenRange.location + tokenRange.length
             )
-            guard lowerBound >= cursor, lowerBound < upperBound else {
-                continue
-            }
+            guard strippedLowerBound < strippedUpperBound else { continue }
+            let lowerBound = originalIndices[strippedLowerBound]
+            let upperBound = originalIndices[strippedUpperBound - 1] + 1
+            guard lowerBound >= cursor else { continue }
             appendUnreadSegment(upTo: lowerBound)
 
-            let tokenText = String(characters[lowerBound..<upperBound])
+            let tokenText = String(
+                strippedCharacters[strippedLowerBound..<strippedUpperBound]
+            )
             let transcription = CFStringTokenizerCopyCurrentTokenAttribute(
                 tokenizer,
                 kCFStringTokenizerAttributeLatinTranscription
             ) as? String
+            var tokenReadings = readings(
+                for: tokenText,
+                transcription: transcription
+            )
+            if let annotatedReading = furiganaReading(
+                of: lowerBound..<upperBound,
+                characters: characters,
+                annotations: annotations
+            ), !tokenReadings.contains(annotatedReading) {
+                tokenReadings.append(annotatedReading)
+            }
             segments.append(
                 Segment(
                     range: lowerBound..<upperBound,
-                    readings: readings(
-                        for: tokenText,
-                        transcription: transcription
-                    ),
+                    readings: tokenReadings,
                     containsKanji: tokenText.contains(where: isKanji)
                 )
             )
@@ -172,6 +235,54 @@ nonisolated enum JapaneseReadingRomanizationAligner {
         }
         appendUnreadSegment(upTo: characters.count)
         return segments
+    }
+
+    /// The word's reading with its kanji replaced by the furigana written
+    /// inside it or right after it. Nil when the word carries no furigana or
+    /// keeps a kanji without one.
+    private static func furiganaReading(
+        of range: Range<Int>,
+        characters: [Character],
+        annotations: [Range<Int>]
+    ) -> String? {
+        let relevant = annotations.filter {
+            $0.lowerBound > range.lowerBound
+                && $0.lowerBound <= range.upperBound
+        }
+        guard let lastAnnotation = relevant.last else { return nil }
+        let upperBound = max(range.upperBound, lastAnnotation.upperBound)
+
+        var kana: [Character] = []
+        var index = range.lowerBound
+        var annotationIndex = 0
+        while index < upperBound {
+            if annotationIndex < relevant.count,
+               relevant[annotationIndex].lowerBound == index {
+                let annotation = relevant[annotationIndex]
+                while let last = kana.last, isKanji(last) {
+                    kana.removeLast()
+                }
+                kana.append(
+                    contentsOf: characters[
+                        (annotation.lowerBound + 1)..<(annotation.upperBound - 1)
+                    ]
+                )
+                index = annotation.upperBound
+                annotationIndex += 1
+                continue
+            }
+            kana.append(characters[index])
+            index += 1
+        }
+        guard !kana.contains(where: isKanji),
+              let latin = String(kana).applyingTransform(
+                  .toLatin,
+                  reverse: false
+              ) else {
+            return nil
+        }
+        let reading = canonical(latin)
+        return reading.isEmpty ? nil : reading
     }
 
     private static func readings(
@@ -447,7 +558,8 @@ nonisolated enum JapaneseReadingRomanizationAligner {
     /// kana can be matched exactly. Returns nil when no confident split exists.
     private static func refine(
         _ group: Group,
-        characters: [Character]
+        characters: [Character],
+        annotatedIndices: Set<Int>
     ) -> [Group]? {
         guard group.range.count > 1, group.tokens.count > 1 else {
             return nil
@@ -456,7 +568,15 @@ nonisolated enum JapaneseReadingRomanizationAligner {
         var pieces: [Piece] = []
         for index in group.range {
             let character = characters[index]
-            if isKanji(character) {
+            if annotatedIndices.contains(index) {
+                // Furigana stays with the kanji it annotates.
+                guard let last = pieces.last,
+                      last.range.upperBound == index else {
+                    return nil
+                }
+                pieces[pieces.count - 1].range =
+                    last.range.lowerBound..<(index + 1)
+            } else if isKanji(character) {
                 if let last = pieces.last,
                    last.kind == .kanji,
                    last.range.upperBound == index {
