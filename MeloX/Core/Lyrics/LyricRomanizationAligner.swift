@@ -7,8 +7,9 @@ struct LyricRubyUnit: Identifiable, Hashable {
     let romanizationText: String?
     let romanizationSyllables: [LyricSyllable]
 
-    /// True only when the service supplied timing for this transliteration.
-    /// Static fallbacks must never fabricate a second per-character timeline.
+    /// True when the service supplied timing for this transliteration, or when
+    /// reading alignment pinned it to one timed source word. Proportional
+    /// fallbacks must never fabricate a second per-character timeline.
     let hasAuthoredRomanizationTiming: Bool
 }
 
@@ -40,7 +41,7 @@ enum LyricRomanizationAligner {
            let readingUnits = readingAlignedUnits(
                originalText: line.text,
                originalSyllables: activeSyllables,
-               annotations: readingTokens(
+               tokens: readingTokens(
                    syllables: line.romanizationSyllables,
                    fallback: romanization
                )
@@ -258,7 +259,9 @@ enum LyricRomanizationAligner {
            let readingUnits = readingAlignedUnits(
                originalText: originalText,
                originalSyllables: originalSyllables,
-               annotations: tokens
+               tokens: tokens.map {
+                   ReadingToken(text: $0, timing: nil)
+               }
            ) {
             return readingUnits
         }
@@ -302,50 +305,127 @@ enum LyricRomanizationAligner {
     }
 
 
+    private struct ReadingToken {
+        let text: String
+        /// Authored timing of the token, when the source timed the
+        /// transliteration. A syllable holding several words shares its span.
+        let timing: LyricSyllable?
+    }
+
     /// Romanization syllables as authored by the source. They are preferred
     /// over splitting the joined line text, which may carry no spaces.
     private static func readingTokens(
         syllables: [LyricSyllable],
         fallback romanization: String
-    ) -> [String] {
-        let authored = syllables
-            .flatMap { $0.text.split(whereSeparator: \.isWhitespace) }
-            .map(String.init)
+    ) -> [ReadingToken] {
+        let authored = syllables.flatMap { syllable -> [ReadingToken] in
+            let words = syllable.text
+                .split(whereSeparator: \.isWhitespace)
+                .map(String.init)
+            guard !words.isEmpty else { return [] }
+            let duration = max(syllable.endTime - syllable.startTime, 0)
+                / Double(words.count)
+            return words.enumerated().map { offset, word in
+                let startTime = syllable.startTime
+                    + Double(offset) * duration
+                return ReadingToken(
+                    text: word,
+                    timing: LyricSyllable(
+                        text: word,
+                        startTime: startTime,
+                        endTime: offset == words.count - 1
+                            ? max(syllable.endTime, startTime)
+                            : startTime + duration
+                    )
+                )
+            }
+        }
         if !authored.isEmpty { return authored }
         return romanization
             .split(whereSeparator: \.isWhitespace)
-            .map(String.init)
+            .map { ReadingToken(text: String($0), timing: nil) }
     }
 
     /// Places the source's romanization syllables under Japanese words using
     /// the system dictionary's reading. Falls back to the caller's other
     /// strategies when the dictionary disagrees with the sung reading.
+    ///
+    /// Each word keeps the source's transliteration timing. Without it, the
+    /// word's own timed original span drives the sweep: the reading already
+    /// pins the romanization to that word, so it cannot drift across the line.
     private static func readingAlignedUnits(
         originalText: String,
         originalSyllables: [LyricSyllable],
-        annotations: [String]
+        tokens: [ReadingToken]
     ) -> [UnitDraft]? {
         guard let groups = JapaneseReadingRomanizationAligner.groups(
             text: originalText,
-            tokens: annotations
+            tokens: tokens.map(\.text)
         ) else {
             return nil
         }
 
-        var ranges: [Range<Int>] = []
-        var groupedAnnotations: [String] = []
+        let characters = Array(originalText)
+        let timedCharacters = characterSyllables(
+            for: originalText,
+            from: originalSyllables
+        )
+        var cursor = tokens.startIndex
+        var result: [UnitDraft] = []
         for group in groups {
-            ranges.append(group.range)
-            groupedAnnotations.append(
-                group.tokens.joined(separator: " ")
+            let upperBound = cursor + group.tokens.count
+            guard upperBound <= tokens.endIndex else { return nil }
+            let groupTokens = Array(tokens[cursor..<upperBound])
+            cursor = upperBound
+
+            let annotation = group.tokens.joined(separator: " ")
+            let syllables = timedCharacters.map {
+                Array($0[group.range])
+            } ?? []
+            result.append(
+                makeUnit(
+                    originalText: String(characters[group.range]),
+                    originalSyllables: syllables,
+                    romanization: annotation,
+                    authoredRomanizationSyllables: readingTiming(
+                        for: groupTokens,
+                        annotation: annotation,
+                        originalSyllables: syllables
+                    )
+                )
             )
         }
-        return units(
-            originalText: originalText,
-            originalSyllables: originalSyllables,
-            ranges: ranges,
-            annotations: groupedAnnotations
-        )
+        return result
+    }
+
+    private static func readingTiming(
+        for tokens: [ReadingToken],
+        annotation: String,
+        originalSyllables: [LyricSyllable]
+    ) -> [LyricSyllable] {
+        let authored = tokens.compactMap(\.timing)
+        if authored.count == tokens.count {
+            return authored.enumerated().map { offset, timing in
+                LyricSyllable(
+                    text: offset == authored.count - 1
+                        ? timing.text
+                        : timing.text + " ",
+                    startTime: timing.startTime,
+                    endTime: timing.endTime
+                )
+            }
+        }
+        guard let first = originalSyllables.first,
+              let last = originalSyllables.last else {
+            return []
+        }
+        return [
+            LyricSyllable(
+                text: annotation,
+                startTime: first.startTime,
+                endTime: max(last.endTime, first.startTime)
+            ),
+        ]
     }
 
     private static func phoneticCharacterRanges(
