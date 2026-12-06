@@ -8,6 +8,8 @@ struct LyricRomanizationTextRenderer: TextRenderer {
     let trailingVisualOverflow: CGFloat
     let appliesTimingEffects: Bool
     var timingEffectsStrength: Double
+    /// Optional staggered entrance, matching `LyricGlowTextRenderer`.
+    var entrance: LyricWordEntrance? = nil
 
     var animatableData: AnimatablePair<Double, Double> {
         get {
@@ -36,6 +38,8 @@ struct LyricRomanizationTextRenderer: TextRenderer {
         in context: inout GraphicsContext
     ) {
         let effectsStrength = effectiveTimingEffectsStrength
+        let entranceRunCount = entrance == nil ? 0 : layout.lyricRunCount
+        var entranceRunIndex = 0
         for line in layout {
             let rubyCenters = LyricRubyRunPlacement.centers(of: line)
             for run in line {
@@ -51,6 +55,13 @@ struct LyricRomanizationTextRenderer: TextRenderer {
                         y: 0
                     )
                 }
+                entrance?.apply(
+                    runIndex: entranceRunIndex,
+                    runCount: entranceRunCount,
+                    at: playbackTime,
+                    to: &runContext
+                )
+                entranceRunIndex += 1
 
                 guard effectsStrength > 0,
                       let timing =

@@ -94,6 +94,9 @@ struct LyricGlowTextRenderer: TextRenderer {
     let layoutConfiguration: LayoutConfiguration
     let appliesTimingEffects: Bool
     var timingEffectsStrength: Double
+    /// Optional staggered entrance for a newly shown line. `nil` draws
+    /// every run in place, which is what the lyrics views use.
+    var entrance: LyricWordEntrance? = nil
 
     var animatableData: AnimatablePair<Double, Double> {
         get {
@@ -132,6 +135,8 @@ struct LyricGlowTextRenderer: TextRenderer {
             context.translateBy(x: -displayPadding.leading, y: 0)
         }
 
+        let entranceRunCount = entrance == nil ? 0 : layout.lyricRunCount
+        var entranceRunIndex = 0
         let drawingScale = LyricLineFitting.drawingScale(
             for: layout,
             constrainedWidth: layoutConfiguration.constrainedWidth,
@@ -154,12 +159,16 @@ struct LyricGlowTextRenderer: TextRenderer {
                 drawAppleMusicLine(
                     line,
                     effectsStrength: effectsStrength,
+                    entranceRunIndex: &entranceRunIndex,
+                    entranceRunCount: entranceRunCount,
                     in: &lineContext
                 )
             } else {
                 drawRuns(
                     in: line,
                     effectsStrength: effectsStrength,
+                    entranceRunIndex: &entranceRunIndex,
+                    entranceRunCount: entranceRunCount,
                     context: &lineContext
                 )
             }
@@ -169,12 +178,19 @@ struct LyricGlowTextRenderer: TextRenderer {
     private func drawRuns(
         in line: Text.Layout.Line,
         effectsStrength: Double,
+        entranceRunIndex: inout Int,
+        entranceRunCount: Int,
         context: inout GraphicsContext
     ) {
         let rubyCenters = LyricRubyRunPlacement.centers(of: line)
         for run in line {
             var runContext = context
             applyRubyOffset(for: run, centers: rubyCenters, to: &runContext)
+            applyEntrance(
+                runIndex: &entranceRunIndex,
+                runCount: entranceRunCount,
+                to: &runContext
+            )
             if effectsStrength > 0 {
                 draw(
                     run,
@@ -194,6 +210,8 @@ struct LyricGlowTextRenderer: TextRenderer {
     private func drawAppleMusicLine(
         _ line: Text.Layout.Line,
         effectsStrength: Double,
+        entranceRunIndex: inout Int,
+        entranceRunCount: Int,
         in context: inout GraphicsContext
     ) {
         let revealMask = appleMusicLineRevealMask(for: line)
@@ -202,6 +220,11 @@ struct LyricGlowTextRenderer: TextRenderer {
             guard let timing = run[LyricTimingTextAttribute.self] else {
                 var runContext = context
                 applyRubyOffset(for: run, centers: rubyCenters, to: &runContext)
+                applyEntrance(
+                    runIndex: &entranceRunIndex,
+                    runCount: entranceRunCount,
+                    to: &runContext
+                )
                 runContext.draw(run)
                 continue
             }
@@ -210,6 +233,11 @@ struct LyricGlowTextRenderer: TextRenderer {
             let bounds = run.typographicBounds.rect
             var runContext = context
             applyRubyOffset(for: run, centers: rubyCenters, to: &runContext)
+            applyEntrance(
+                runIndex: &entranceRunIndex,
+                runCount: entranceRunCount,
+                to: &runContext
+            )
             applyLift(
                 to: &runContext,
                 progress: state.liftProgress,
@@ -251,6 +279,20 @@ struct LyricGlowTextRenderer: TextRenderer {
                 in: &runContext
             )
         }
+    }
+
+    private func applyEntrance(
+        runIndex: inout Int,
+        runCount: Int,
+        to context: inout GraphicsContext
+    ) {
+        defer { runIndex += 1 }
+        entrance?.apply(
+            runIndex: runIndex,
+            runCount: runCount,
+            at: playbackTime,
+            to: &context
+        )
     }
 
     private func applyRubyOffset(
