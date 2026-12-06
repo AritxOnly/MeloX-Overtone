@@ -3,6 +3,8 @@
 
 @MainActor
 final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
+    private static let audioSession = SampleBufferAudioSession()
+
     var onStateChanged: (() -> Void)?
     var onSeekCompleted: (() -> Void)?
     var onEnded: (() -> Void)?
@@ -18,6 +20,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
     private var outputTimeout: Task<Void, Never>?
     private var outputContinuation: CheckedContinuation<AudioStreaming.AudioPlayer?, Never>?
     private var player: AudioStreaming.AudioPlayer?
+    private var spatializationFormats: AVAudioSpatializationFormats = .monoStereoAndMultichannel
     private var loadContinuation: CheckedContinuation<Bool, Never>?
     private var source: PlaybackSource?
     private var finishedPosition: TimeInterval?
@@ -100,6 +103,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         channelCount = format?.channelCount ?? 2
         player.volume = 0
         player.delegate = self
+        player.setSpatializationFormats(spatializationFormats)
         equalizer.attach(to: player)
         #if os(iOS)
         let analyzer = PlaybackAudioSpectrumAnalyzer(sharedSpectrum: spectrum)
@@ -107,9 +111,15 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
             analyzer.process(buffer: buffer)
         }
         #endif
-        return await withCheckedContinuation { continuation in
-            loadContinuation = continuation
-            player.play(url: source.url, headers: source.headers)
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                loadContinuation = continuation
+                player.play(url: source.url, headers: source.headers)
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                if let self, self.itemID == id { self.clear() }
+            }
         }
     }
 
@@ -118,6 +128,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
     private func createOutput(format: AVAudioFormat?, bufferDuration: TimeInterval, id: UUID) async -> AudioStreaming.AudioPlayer? {
         await withCheckedContinuation { continuation in
             outputContinuation = continuation
+            let session = Self.audioSession
             let work = DispatchWorkItem { [weak self] in
                 let player = AudioStreaming.AudioPlayer(
                     configuration: AudioPlayerConfiguration(
@@ -125,7 +136,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
                         secondsRequiredToStartPlaying: 0.3,
                         gracePeriodAfterSeekInSeconds: 0.1
                     ),
-                    outputFormat: format
+                    outputFormat: format, sampleBufferSession: session
                 )
                 Task { @MainActor [weak self] in
                     guard let self, self.itemID == id else { return }
@@ -154,6 +165,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
     func play() {
         wantsPlayback = true
         if player?.state == .stopped { seek(to: 0) }
+        player?.setPresentationEnabled(!isSeeking)
         player?.resume()
         if isReady { transition(to: .playing) }
     }
@@ -162,6 +174,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
 
     func pause() {
         wantsPlayback = false
+        player?.setPresentationEnabled(false)
         // A muted seek keeps decoding until it can settle at the requested sample.
         if !isSeeking {
             player?.pause()
@@ -173,6 +186,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         guard let player else { initialSeek = max(seconds, 0); return }
         isSeeking = true
         finishedPosition = nil
+        player.setPresentationEnabled(false)
         player.volume = 0
         transition(to: .loading)
         if player.state == .stopped, let source {
@@ -215,14 +229,16 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
     }
 
     func setEqualizerConfiguration(_ configuration: AudioEqualizerConfiguration) {
-        equalizer.update(configuration: configuration)
+        if let player { player.withOutputLock { equalizer.update(configuration: configuration) } }
+        else { equalizer.update(configuration: configuration) }
     }
     func setAutoMixEqualizer(lowGain: Float, midGain: Float, highGain: Float) {
-        equalizer.setAutoMixGains(low: lowGain, mid: midGain, high: highGain)
+        player?.withOutputLock { equalizer.setAutoMixGains(low: lowGain, mid: midGain, high: highGain) }
     }
     func resetAutoMixEqualizer() { setAutoMixEqualizer(lowGain: 0, midGain: 0, highGain: 0) }
-    func setSpatializationEnabled(_ isEnabled: Bool) {
-        player?.renderingAlgorithm = isEnabled ? .auto : .equalPowerPanning
+    func setSpatializationFormats(_ formats: AVAudioSpatializationFormats) {
+        spatializationFormats = formats
+        player?.setSpatializationFormats(formats)
     }
 
     func clear() {
@@ -282,6 +298,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
             isSeeking = false
             if !wantsPlayback { player.pause() }
             player.volume = outputVolume
+            player.setPresentationEnabled(wantsPlayback)
             transition(to: wantsPlayback ? .playing : .paused)
             loadContinuation?.resume(returning: true)
             loadContinuation = nil
@@ -313,13 +330,20 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
             cancelQueuedEntry()
             return
         }
-        self.error = error
+        let playbackError: Error
+        switch error {
+        case .audioSystemError(.sampleBufferOutput), .audioSystemError(.playerStartError), .audioSystemError(.engineFailure):
+            playbackError = AudioPlaybackError.outputFailed(error)
+        default:
+            playbackError = error
+        }
+        self.error = playbackError
         isSeeking = false
         wantsPlayback = false
         transition(to: .paused)
         loadContinuation?.resume(returning: false)
         loadContinuation = nil
-        onFailure?(error)
+        onFailure?(playbackError)
     }
     func audioPlayerDidFinishBuffering(player: AudioStreaming.AudioPlayer, with entryId: AudioEntryId) {}
     func audioPlayerDidCancel(player: AudioStreaming.AudioPlayer, queuedItems: [AudioEntryId]) {}
