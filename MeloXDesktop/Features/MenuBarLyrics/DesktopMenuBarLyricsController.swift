@@ -165,19 +165,44 @@ final class DesktopMenuBarLyricsController: NSObject {
         updateOverlayFrame()
     }
 
+    /// Horizontal span of the camera notch on the screen that `frame` is
+    /// on, if that screen has one. The status window's `screen` can lag
+    /// behind when the menu bar moves between displays, so the screen is
+    /// found from the frame itself.
+    private static func notchRange(containing frame: CGRect) -> ClosedRange<CGFloat>? {
+        let center = CGPoint(x: frame.midX, y: frame.midY)
+        guard let screen = NSScreen.screens.first(where: {
+                  $0.frame.contains(center)
+              }),
+              let left = screen.auxiliaryTopLeftArea,
+              let right = screen.auxiliaryTopRightArea,
+              right.minX > left.maxX else {
+            return nil
+        }
+        return left.maxX...right.minX
+    }
+
     private func updateOverlayFrame() {
         guard let overlay,
               let button = statusItem?.button,
               let window = button.window else { return }
-        if window.isVisible, window.occlusionState.contains(.visible) {
+        let buttonFrame = window.convertToScreen(
+            button.convert(button.bounds, to: nil)
+        )
+        // macOS draws nothing under the camera notch. An item reaching into
+        // it would show a lyric cut off by the notch, so show none instead.
+        let isUnderNotch = Self.notchRange(containing: buttonFrame).map {
+            buttonFrame.maxX > $0.lowerBound && buttonFrame.minX < $0.upperBound
+        } ?? false
+        if window.isVisible,
+           window.occlusionState.contains(.visible),
+           !isUnderNotch {
             // Horizontally match the button; vertically match the menu bar
             // itself. The status window is taller than the bar and the
             // button sits a little low in it, while the overlay's bounds are
             // what centre and clip the lyric (words rising in from below
             // must not show under the bar).
-            var frame = window.convertToScreen(
-                button.convert(button.bounds, to: nil)
-            )
+            var frame = buttonFrame
             if let screen = window.screen {
                 let menuBarHeight = screen.frame.maxY - screen.visibleFrame.maxY
                 if menuBarHeight > 0 {
