@@ -15,10 +15,12 @@ final class DesktopMenuBarLyricsController: NSObject {
     private var showMain: () -> Void = {}
     private var showSettings: () -> Void = {}
     private var statusItem: NSStatusItem?
-    /// Transparent, click-through window that draws the lyric over the
-    /// status item. See `installStatusItem()` for why it isn't inside the
-    /// button.
-    private var overlay: NSPanel?
+    /// Transparent, click-through windows that draw the lyric over the
+    /// status item, one per display, keyed by display ID. See
+    /// `installStatusItem()` for why the lyric isn't inside the button.
+    private var overlays: [CGDirectDisplayID: NSPanel] = [:]
+    private var overlayMetrics: [CGDirectDisplayID: DesktopMenuBarLyricsOverlayMetrics] = [:]
+    private var overlayAppearance: NSAppearance?
     private var statusWindowObservers: [NSObjectProtocol] = []
     private var appearanceObservation: NSKeyValueObservation?
 
@@ -52,7 +54,7 @@ final class DesktopMenuBarLyricsController: NSObject {
     }
 
     private func installStatusItem() {
-        guard statusItem == nil, let model else { return }
+        guard statusItem == nil, model != nil else { return }
 
         let item = NSStatusBar.system.statusItem(
             withLength: DesktopMenuBarLyricsView.iconItemWidth
@@ -71,17 +73,33 @@ final class DesktopMenuBarLyricsController: NSObject {
             L10n.string("ui.desktop.menu_bar_lyrics.title")
         )
 
-        let rootView = DesktopMenuBarLyricsView(model: model) { width in
-            DesktopMenuBarLyricsController.shared.statusItem?.length = width
-        }
-        .environment(\.locale, model.settings.appLanguage.locale)
-
-        // The lyric is drawn in its own window over the (empty) button.
+        // The lyric is drawn in its own windows over the (empty) button.
         // macOS mirrors a status item into every display's menu bar by
         // re-laying out and snapshotting the button's views whenever they
         // redraw. With an animated lyric inside the button that runs for
         // every frame and every display, saturating the main thread. An
-        // empty button gives it nothing to mirror.
+        // empty button gives it nothing to mirror, so each display gets an
+        // overlay of its own instead (see `updateOverlays()`).
+        statusItem = item
+        DispatchQueue.main.async {
+            DesktopMenuBarLyricsController.shared.attachOverlay(attempt: 0)
+        }
+    }
+
+    /// A click-through panel hosting a lyric view. Only the overlay on the
+    /// display that holds the status item sizes the item.
+    private func makeOverlay(
+        metrics: DesktopMenuBarLyricsOverlayMetrics
+    ) -> NSPanel? {
+        guard let model else { return nil }
+        let rootView = DesktopMenuBarLyricsView(
+            model: model,
+            overlayMetrics: metrics
+        ) { width in
+            DesktopMenuBarLyricsController.shared.statusItem?.length = width
+        }
+        .environment(\.locale, model.settings.appLanguage.locale)
+
         let panel = DesktopMenuBarLyricsOverlayPanel(
             contentRect: .zero,
             styleMask: [.borderless, .nonactivatingPanel],
@@ -97,18 +115,14 @@ final class DesktopMenuBarLyricsController: NSObject {
         panel.level = NSWindow.Level(
             rawValue: Int(CGWindowLevelForKey(.statusWindow)) + 1
         )
-        panel.collectionBehavior = [
-            .canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary,
-        ]
+        // No `.fullScreenAuxiliary`: a full-screen space hides its menu bar,
+        // so the lyric must not float over the full-screen app either.
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        panel.appearance = overlayAppearance
         let hostingView = NSHostingView(rootView: AnyView(rootView))
         hostingView.sizingOptions = []
         panel.contentView = hostingView
-
-        statusItem = item
-        overlay = panel
-        DispatchQueue.main.async {
-            DesktopMenuBarLyricsController.shared.attachOverlay(attempt: 0)
-        }
+        return panel
     }
 
     /// Follows the status item's window: its frame (the item moves when its
@@ -137,7 +151,7 @@ final class DesktopMenuBarLyricsController: NSObject {
         statusWindowObservers = windowNotifications.map { name in
             center.addObserver(forName: name, object: window, queue: .main) { _ in
                 MainActor.assumeIsolated {
-                    DesktopMenuBarLyricsController.shared.updateOverlayFrame()
+                    DesktopMenuBarLyricsController.shared.updateOverlays()
                 }
             }
         }
@@ -148,7 +162,7 @@ final class DesktopMenuBarLyricsController: NSObject {
                 queue: .main
             ) { _ in
                 MainActor.assumeIsolated {
-                    DesktopMenuBarLyricsController.shared.updateOverlayFrame()
+                    DesktopMenuBarLyricsController.shared.updateOverlays()
                 }
             }
         )
@@ -158,23 +172,19 @@ final class DesktopMenuBarLyricsController: NSObject {
         ) { button, _ in
             // AppKit changes `effectiveAppearance` on the main thread.
             MainActor.assumeIsolated {
-                DesktopMenuBarLyricsController.shared.overlay?.appearance =
-                    button.effectiveAppearance
+                let controller = DesktopMenuBarLyricsController.shared
+                controller.overlayAppearance = button.effectiveAppearance
+                for overlay in controller.overlays.values {
+                    overlay.appearance = button.effectiveAppearance
+                }
             }
         }
-        updateOverlayFrame()
+        updateOverlays()
     }
 
-    /// Horizontal span of the camera notch on the screen that `frame` is
-    /// on, if that screen has one. The status window's `screen` can lag
-    /// behind when the menu bar moves between displays, so the screen is
-    /// found from the frame itself.
-    private static func notchRange(containing frame: CGRect) -> ClosedRange<CGFloat>? {
-        let center = CGPoint(x: frame.midX, y: frame.midY)
-        guard let screen = NSScreen.screens.first(where: {
-                  $0.frame.contains(center)
-              }),
-              let left = screen.auxiliaryTopLeftArea,
+    /// Horizontal span of the camera notch on `screen`, if it has one.
+    private static func notchRange(on screen: NSScreen) -> ClosedRange<CGFloat>? {
+        guard let left = screen.auxiliaryTopLeftArea,
               let right = screen.auxiliaryTopRightArea,
               right.minX > left.maxX else {
             return nil
@@ -182,48 +192,121 @@ final class DesktopMenuBarLyricsController: NSObject {
         return left.maxX...right.minX
     }
 
-    private func updateOverlayFrame() {
-        guard let overlay,
-              let button = statusItem?.button,
-              let window = button.window else { return }
+    private static func displayID(of screen: NSScreen) -> CGDirectDisplayID? {
+        screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")]
+            as? CGDirectDisplayID
+    }
+
+    /// Height of `screen`'s menu bar, falling back to `fallback` where the
+    /// screen doesn't report one (inactive displays often don't).
+    private static func menuBarHeight(
+        on screen: NSScreen,
+        fallback: CGFloat
+    ) -> CGFloat {
+        if let notchArea = screen.auxiliaryTopRightArea, notchArea.height > 0 {
+            return notchArea.height
+        }
+        let height = screen.frame.maxY - screen.visibleFrame.maxY
+        return height > 0 ? height : fallback
+    }
+
+    /// Places one overlay per display.
+    ///
+    /// The status window lives on the display whose menu bar is active; its
+    /// button frame is exact there. Other displays only show snapshots of
+    /// the item that we can't query, so their overlays use the same distance
+    /// from the right edge (menu bar extras are laid out from the right on
+    /// every display) and are dimmed like the rest of an inactive menu bar.
+    /// A display hides its overlay while the item would overlap its camera
+    /// notch, where macOS draws nothing.
+    private func updateOverlays() {
+        guard let button = statusItem?.button,
+              let window = button.window,
+              window.isVisible else {
+            overlays.values.forEach { $0.orderOut(nil) }
+            return
+        }
         let buttonFrame = window.convertToScreen(
             button.convert(button.bounds, to: nil)
         )
-        // macOS draws nothing under the camera notch. An item reaching into
-        // it would show a lyric cut off by the notch, so show none instead.
-        let isUnderNotch = Self.notchRange(containing: buttonFrame).map {
-            buttonFrame.maxX > $0.lowerBound && buttonFrame.minX < $0.upperBound
-        } ?? false
-        if window.isVisible,
-           window.occlusionState.contains(.visible),
-           !isUnderNotch {
-            // Horizontally match the button; vertically match the menu bar
-            // itself. The status window is taller than the bar and the
-            // button sits a little low in it, while the overlay's bounds are
-            // what centre and clip the lyric (words rising in from below
-            // must not show under the bar).
-            var frame = buttonFrame
-            if let screen = window.screen {
-                let menuBarHeight = screen.frame.maxY - screen.visibleFrame.maxY
-                if menuBarHeight > 0 {
-                    frame.origin.y = screen.frame.maxY - menuBarHeight
-                    frame.size.height = menuBarHeight
-                }
+        let center = CGPoint(x: buttonFrame.midX, y: buttonFrame.midY)
+        guard let activeScreen = NSScreen.screens.first(where: {
+            $0.frame.contains(center)
+        }) else {
+            overlays.values.forEach { $0.orderOut(nil) }
+            return
+        }
+        let activeBarHeight = Self.menuBarHeight(
+            on: activeScreen,
+            fallback: buttonFrame.height
+        )
+        let distanceFromRight = activeScreen.frame.maxX - buttonFrame.maxX
+
+        var liveIDs = Set<CGDirectDisplayID>()
+        for screen in NSScreen.screens {
+            guard let id = Self.displayID(of: screen) else { continue }
+            liveIDs.insert(id)
+            let isActive = screen == activeScreen
+            let barHeight = Self.menuBarHeight(on: screen, fallback: activeBarHeight)
+            let frame = CGRect(
+                x: isActive
+                    ? buttonFrame.minX
+                    : screen.frame.maxX - distanceFromRight - buttonFrame.width,
+                y: screen.frame.maxY - barHeight,
+                width: buttonFrame.width,
+                height: barHeight
+            )
+            let isUnderNotch = Self.notchRange(on: screen).map {
+                frame.maxX > $0.lowerBound && frame.minX < $0.upperBound
+            } ?? false
+            let isVisible = !isUnderNotch
+                && frame.minX >= screen.frame.minX
+                && (!isActive || window.occlusionState.contains(.visible))
+
+            guard isVisible else {
+                overlays[id]?.orderOut(nil)
+                continue
             }
+            let metrics = overlayMetrics[id] ?? DesktopMenuBarLyricsOverlayMetrics()
+            overlayMetrics[id] = metrics
+            // Taller menu bars (notched displays) get larger text.
+            let textScale = min(max(barHeight / Self.referenceMenuBarHeight, 1), 1.3)
+            if metrics.textScale != textScale {
+                metrics.textScale = textScale
+            }
+            guard let overlay = overlays[id] ?? makeOverlay(metrics: metrics) else {
+                continue
+            }
+            overlays[id] = overlay
+            overlay.alphaValue = isActive ? 1 : Self.inactiveMenuBarOpacity
             overlay.setFrame(frame, display: true)
             overlay.orderFrontRegardless()
-        } else {
+        }
+        // Displays that were disconnected.
+        for (id, overlay) in overlays where !liveIDs.contains(id) {
             overlay.orderOut(nil)
+            overlay.contentView = nil
+            overlays[id] = nil
+            overlayMetrics[id] = nil
         }
     }
+
+    /// Menu bar height at which text is drawn at its preferred size.
+    private static let referenceMenuBarHeight: CGFloat = 32
+
+    /// Inactive menu bars draw their contents dimmed.
+    private static let inactiveMenuBarOpacity: CGFloat = 0.6
 
     private func removeStatusItem() {
         statusWindowObservers.forEach(NotificationCenter.default.removeObserver)
         statusWindowObservers = []
         appearanceObservation = nil
-        overlay?.orderOut(nil)
-        overlay?.contentView = nil
-        overlay = nil
+        for overlay in overlays.values {
+            overlay.orderOut(nil)
+            overlay.contentView = nil
+        }
+        overlays = [:]
+        overlayMetrics = [:]
         guard let statusItem else { return }
         NSStatusBar.system.removeStatusItem(statusItem)
         self.statusItem = nil

@@ -48,6 +48,8 @@ struct DesktopMenuBarLyricsView: View {
     private static let maximumRomanizationFontSize: CGFloat = 9.5
 
     let model: DesktopAppModel
+    /// Per-display metrics; the overlay on a taller menu bar draws larger.
+    let overlayMetrics: DesktopMenuBarLyricsOverlayMetrics
     let onWidthChange: (CGFloat) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -94,6 +96,16 @@ struct DesktopMenuBarLyricsView: View {
 
     private var horizontalAlignment: HorizontalAlignment {
         preferences.alignment == .center ? .center : .leading
+    }
+
+    /// Text scale for this display's menu bar (1 on a standard bar).
+    private var textScale: CGFloat {
+        overlayMetrics.textScale
+    }
+
+    /// The preferred lyric size, scaled for this display's menu bar.
+    private var baseFontSize: CGFloat {
+        CGFloat(preferences.fontSize) * textScale
     }
 
     private var contentWidth: CGFloat {
@@ -178,7 +190,7 @@ struct DesktopMenuBarLyricsView: View {
         case let .text(text):
             Text(text)
                 .font(.system(
-                    size: preferences.fontSize,
+                    size: baseFontSize,
                     weight: preferences.fontWeight.swiftUIWeight
                 ))
                 .foregroundStyle(.primary)
@@ -187,7 +199,7 @@ struct DesktopMenuBarLyricsView: View {
                 .frame(width: visibleWidth, alignment: frameAlignment)
         case .icon:
             Image(systemName: "music.note")
-                .font(.system(size: 14, weight: .medium))
+                .font(.system(size: 14 * textScale, weight: .medium))
                 .foregroundStyle(.primary)
         }
     }
@@ -250,7 +262,7 @@ struct DesktopMenuBarLyricsView: View {
                   let romanizationLine = romanizationLine(for: line) {
             VStack(
                 alignment: horizontalAlignment,
-                spacing: Self.romanizationSpacing
+                spacing: Self.romanizationSpacing * textScale
             ) {
                 lineView(line, fontSize: metrics.primaryFontSize)
                 lineView(
@@ -387,8 +399,8 @@ struct DesktopMenuBarLyricsView: View {
     private func metrics(for line: LyricLine) -> LineMetrics {
         let showsRomanization = showsRomanization(for: line)
         let primarySize = showsRomanization
-            ? min(CGFloat(preferences.fontSize), Self.stackedPrimaryMaximumFontSize)
-            : CGFloat(preferences.fontSize)
+            ? min(baseFontSize, Self.stackedPrimaryMaximumFontSize * textScale)
+            : baseFontSize
         let primaryFont = NSFont.systemFont(
             ofSize: primarySize,
             weight: preferences.fontWeight.appKitWeight
@@ -409,8 +421,8 @@ struct DesktopMenuBarLyricsView: View {
             ? CGFloat(model.settings.lyricsRomanizationFontScale)
             : 0.46
         return min(
-            max(primarySize * ratio, Self.minimumRomanizationFontSize),
-            Self.maximumRomanizationFontSize
+            max(primarySize * ratio, Self.minimumRomanizationFontSize * textScale),
+            Self.maximumRomanizationFontSize * textScale
         )
     }
 
@@ -754,3 +766,10 @@ private struct MenuBarLyricPositionTracker: View {
     }
 }
 
+
+/// Metrics of the display an overlay sits on.
+@MainActor
+@Observable
+final class DesktopMenuBarLyricsOverlayMetrics {
+    var textScale: CGFloat = 1
+}
