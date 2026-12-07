@@ -264,21 +264,9 @@ struct DesktopMiniPlayerWindow: View {
                     Text(model.player.currentSong?.name ?? L10n.string("ui.desktop.player.not_playing"))
                         .font(.system(size: 16, weight: .semibold))
                         .lineLimit(1)
-                    Text(
-                        [
-                            model.player.currentSong?.artistText,
-                            model.player.currentSong?.album?.name,
-                        ]
-                        .compactMap { $0 }
-                        .joined(
-                            separator: L10n.string(
-                                "ui.common.title_detail_separator"
-                            )
-                        )
-                    )
-                    .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    DesktopMusicCredits(song: model.player.currentSong, opensMainWindow: true)
+                        .font(.system(size: 13))
+                        .lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
@@ -484,21 +472,9 @@ struct DesktopMiniPlayerWindow: View {
                 Text(model.player.currentSong?.name ?? L10n.string("ui.desktop.player.not_playing"))
                     .font(.system(size: 17, weight: .bold))
                     .lineLimit(1)
-                Text(
-                    [
-                        model.player.currentSong?.artistText,
-                        model.player.currentSong?.album?.name,
-                    ]
-                    .compactMap { $0 }
-                    .joined(
-                        separator: L10n.string(
-                            "ui.common.title_detail_separator"
-                        )
-                    )
-                )
-                .font(.system(size: 14.5, weight: .medium))
-                .foregroundStyle(.white.opacity(0.88))
-                .lineLimit(1)
+                DesktopMusicCredits(song: model.player.currentSong, opensMainWindow: true, color: .white.opacity(0.88))
+                    .font(.system(size: 14.5, weight: .medium))
+                    .lineLimit(1)
             }
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, alignment: .leading)

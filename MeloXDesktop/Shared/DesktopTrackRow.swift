@@ -65,18 +65,16 @@ struct DesktopTrackRow: View {
                     .font(.system(size: 13.5, weight: isCurrent ? .semibold : .regular))
                     .foregroundStyle(isCurrent ? .red : .primary)
                     .lineLimit(1)
-                Text(song.artistText)
+                DesktopMusicCredits(artists: song.artists, linksEnabled: !song.isPodcastProgram)
                     .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
 
             Spacer(minLength: 12)
 
             if showsAlbumColumn ?? !showsArtwork {
-                Text(song.album?.name ?? "")
+                DesktopMusicCredits(album: song.album, linksEnabled: !song.isPodcastProgram)
                     .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .frame(maxWidth: 180, alignment: .leading)
             }
