@@ -644,7 +644,7 @@ private struct DesktopAdvancedSettingsView: View {
                 if model.library.isLoggedIn {
                     Button("ui.settings.account.logout", role: .destructive) {
                         model.logOut()
-                        Task { await DesktopNeteaseCookieStore.clear() }
+                        Task { await NeteaseWebCookieStore.clear() }
                     }
                 }
             }
