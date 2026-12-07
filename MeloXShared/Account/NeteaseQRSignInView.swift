@@ -1,11 +1,11 @@
 import CoreImage.CIFilterBuiltins
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 struct NeteaseQRSignInView: View {
     let onSignIn: (String) async -> Void
-    #if os(iOS)
-    @Environment(\.scenePhase) private var scenePhase
-    #endif
     @State private var image: CGImage?
     @State private var scanned = false
     @State private var message: String?
@@ -50,7 +50,7 @@ struct NeteaseQRSignInView: View {
             while !Task.isCancelled {
                 try await Task.sleep(for: .seconds(1))
                 #if os(iOS)
-                guard scenePhase == .active else { continue }
+                guard UIApplication.shared.applicationState == .active else { continue }
                 #endif
                 let status = try await session.poll(qr)
                 try Task.checkCancellation()
