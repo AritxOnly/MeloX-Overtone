@@ -11,6 +11,7 @@ struct PlaybackSnapshot: Codable {
     let volume: Double
     let historySourceID: Int?
     let heartModeEnabled: Bool?
+    var privateRoamingEnabled: Bool? = nil
     let autoplayEnabled: Bool?
     let autoMixEnabled: Bool?
     let queueModeIndicator: String?
