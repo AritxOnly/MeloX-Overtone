@@ -46,6 +46,7 @@ final class AudioPlaybackEngine {
     var onAutoMixPreparationFailed: ((Int, Error) -> Void)?
     var onInterruptionBegan: ((AudioSessionInterruptionBegan) -> Void)?
     var onInterruptionEnded: ((Bool) -> Void)?
+    var onAirPlayOutputLatencyChanged: ((TimeInterval) -> Void)?
     var onOutputDeviceDisconnected: (() -> Void)?
 
     private(set) var state: AudioPlaybackState = .idle
@@ -59,6 +60,15 @@ final class AudioPlaybackEngine {
     #if os(macOS)
     private var spatialAudioMode: SpatialAudioMode
     #endif
+
+    var airPlayOutputLatency: TimeInterval {
+        let session = AVAudioSession.sharedInstance()
+        guard session.currentRoute.outputs.contains(where: { $0.portType == .airPlay }) else {
+            return 0
+        }
+        let latency = session.outputLatency
+        return latency.isFinite ? max(0, latency) : 0
+    }
 
     private var decks: [AudioPlaybackDeck] { autoMixController.decks }
     private var activeDeckIndex: Int { autoMixController.activeDeckIndex }
@@ -337,6 +347,7 @@ final class AudioPlaybackEngine {
     private func handleRouteChange(
         _ notification: Notification
     ) {
+        onAirPlayOutputLatencyChanged?(airPlayOutputLatency)
         guard let rawReason = notification.userInfo?[
             AVAudioSessionRouteChangeReasonKey
         ] as? UInt,
