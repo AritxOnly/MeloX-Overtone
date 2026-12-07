@@ -81,7 +81,7 @@ struct DesktopMenuBarLyricsView: View {
         if let id = position.highlightedLyricID,
            let line = lyrics.first(where: { $0.id == id }),
            !line.text.trimmingCharacters(in: .whitespaces).isEmpty {
-            return .lyric(line)
+            return .lyric(line.menuBarPrimary)
         }
         if preferences.showsSongWhenIdle {
             let artist = song.artistText
@@ -795,6 +795,23 @@ final class DesktopMenuBarLyricsOverlayMetrics {
 }
 
 private extension LyricLine {
+    /// The lead vocal alone. The menu bar holds a single line, so a
+    /// background vocal stacked above or below would push the lyric off
+    /// centre and spill out of the bar, and a duet singer's alignment has
+    /// no second column to move to.
+    var menuBarPrimary: LyricLine {
+        guard backgroundVocal != nil || agent != nil else { return self }
+        return LyricLine(
+            time: time,
+            duration: duration,
+            text: text,
+            syllables: syllables,
+            romanization: romanization,
+            romanizationSyllables: romanizationSyllables,
+            translation: translation
+        )
+    }
+
     /// The same line with its word timing removed, for drawing it untimed.
     var withoutTiming: LyricLine {
         LyricLine(
