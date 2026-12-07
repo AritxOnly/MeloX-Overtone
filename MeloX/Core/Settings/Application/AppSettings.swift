@@ -95,6 +95,7 @@ final class AppSettings {
     static let defaultLyricsFocusColorLeadTime = 0.0
     static let lyricsFocusColorLeadTimeRange = -0.3...0.3
     static let defaultLyricsRomanizationFontScale = 0.65
+    static let defaultLyricsRomanizationReadingAlignment = true
     static let defaultLyricsRomanizationOpacity = 0.9
     static let defaultLyricsTranslationFontScale = 0.65
     static let defaultLyricsTranslationOpacity = 0.9
@@ -1396,7 +1397,7 @@ final class AppSettings {
         ) ?? .allLines
         lyricsRomanizationReadingAlignment = defaults.object(
             forKey: Key.lyricsRomanizationReadingAlignment
-        ) as? Bool ?? true
+        ) as? Bool ?? Self.defaultLyricsRomanizationReadingAlignment
         lyricsTranslationEnabled = defaults.object(forKey: Key.lyricsTranslationEnabled) as? Bool ?? true
         lyricsTranslationDisplayMode = LyricsTranslationDisplayMode(
             rawValue: defaults.string(forKey: Key.lyricsTranslationDisplayMode) ?? ""
@@ -1717,6 +1718,8 @@ final class AppSettings {
         lyricsRomanizationOpacity =
             Self.defaultLyricsRomanizationOpacity
         lyricsRomanizationDisplayMode = .allLines
+        lyricsRomanizationReadingAlignment =
+            Self.defaultLyricsRomanizationReadingAlignment
         lyricsTranslationEnabled = true
         lyricsTranslationDisplayMode = .focusedLine
         lyricsTranslationFontScale = Self.defaultLyricsTranslationFontScale
