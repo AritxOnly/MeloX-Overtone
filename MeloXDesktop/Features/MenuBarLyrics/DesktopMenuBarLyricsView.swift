@@ -240,15 +240,19 @@ struct DesktopMenuBarLyricsView: View {
     ) -> some View {
         if metrics.showsRomanization,
            model.settings.lyricsRomanizationReadingAlignment {
+            // The ruby layout follows the menu bar's own sweep decision, not
+            // only the global word-by-word setting: without a sweep the line
+            // is laid out the same way but drawn untimed.
+            let sweeps = usesTimedRendering(for: line)
             MenuBarSynchronizedLyricLine(
-                line: line,
+                line: sweeps ? line : line.withoutTiming,
                 fontSize: metrics.primaryFontSize,
                 romanization: .init(
                     fontSize: metrics.romanizationFontSize,
                     usesReadingAlignment: true
                 ),
                 fontWeight: preferences.fontWeight,
-                usesPseudoTiming: usesPseudoTiming,
+                usesPseudoTiming: sweeps && usesPseudoTiming,
                 entranceStartTime:
                     model.player.estimatedProgress()
                         + model.settings.wordByWordLyricsAdvanceTime,
@@ -603,17 +607,32 @@ private struct MenuBarSynchronizedLyricLine: View {
         )
         .fixedSize()
         .environment(\.lyricsRenderingIsActive, isRenderingActive)
-        .task(id: isPlaying) {
-            guard isPlaying, let finishTime else { return }
+        // A seek within the line changes neither the line nor `isPlaying`,
+        // so the seek revision restarts the deadline from the new position.
+        .task(id: RenderingDeadline(
+            isPlaying: isPlaying,
+            seekRevision: player.seekRevision
+        )) {
+            guard let finishTime else { return }
             let now = player.estimatedProgress()
                 + settings.wordByWordLyricsAdvanceTime
             let remaining = finishTime - now
+            if remaining > 0 {
+                // Seeking back into the sung interval resumes drawing.
+                isRenderingActive = true
+            }
+            guard isPlaying else { return }
             if remaining > 0 {
                 try? await Task.sleep(for: .seconds(remaining))
             }
             guard !Task.isCancelled else { return }
             isRenderingActive = false
         }
+    }
+
+    private struct RenderingDeadline: Hashable {
+        let isPlaying: Bool
+        let seekRevision: Int
     }
 
     /// Renderer time after which nothing on this line animates any more:
@@ -772,4 +791,19 @@ private struct MenuBarLyricPositionTracker: View {
 @Observable
 final class DesktopMenuBarLyricsOverlayMetrics {
     var textScale: CGFloat = 1
+}
+
+private extension LyricLine {
+    /// The same line with its word timing removed, for drawing it untimed.
+    var withoutTiming: LyricLine {
+        LyricLine(
+            time: time,
+            duration: duration,
+            text: text,
+            romanization: romanization,
+            translation: translation,
+            agent: agent,
+            backgroundVocal: backgroundVocal
+        )
+    }
 }
