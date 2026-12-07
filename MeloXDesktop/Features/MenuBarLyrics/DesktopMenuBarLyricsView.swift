@@ -387,6 +387,7 @@ struct DesktopMenuBarLyricsView: View {
 
     private func showsRomanization(for line: LyricLine) -> Bool {
         guard preferences.showsRomanization,
+              model.settings.lyricsRomanizationEnabled,
               let romanization = line.romanization,
               !romanization.trimmingCharacters(in: .whitespaces).isEmpty else {
             return false
