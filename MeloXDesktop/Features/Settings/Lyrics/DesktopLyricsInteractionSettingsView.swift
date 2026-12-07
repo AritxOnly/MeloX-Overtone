@@ -6,7 +6,7 @@ struct DesktopLyricsInteractionSettingsView: View {
     var body: some View {
         @Bindable var settings = model.settings
 
-        ScrollView {
+        Group {
             Form {
                 Section {
                     Toggle(
@@ -58,8 +58,7 @@ struct DesktopLyricsInteractionSettingsView: View {
                     )
                 }
             }
-            .formStyle(.columns)
-            .padding()
+            .formStyle(.grouped)
         }
         .scrollIndicators(.automatic)
     }

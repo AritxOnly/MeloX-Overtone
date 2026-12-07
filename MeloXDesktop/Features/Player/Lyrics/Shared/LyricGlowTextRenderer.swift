@@ -171,9 +171,10 @@ struct LyricGlowTextRenderer: TextRenderer {
         effectsStrength: Double,
         context: inout GraphicsContext
     ) {
+        let rubyCenters = LyricRubyRunPlacement.centers(of: line)
         for run in line {
             var runContext = context
-            applyRubyOffset(for: run, to: &runContext)
+            applyRubyOffset(for: run, centers: rubyCenters, to: &runContext)
             if effectsStrength > 0 {
                 draw(
                     run,
@@ -196,10 +197,11 @@ struct LyricGlowTextRenderer: TextRenderer {
         in context: inout GraphicsContext
     ) {
         let revealMask = appleMusicLineRevealMask(for: line)
+        let rubyCenters = LyricRubyRunPlacement.centers(of: line)
         for run in line {
             guard let timing = run[LyricTimingTextAttribute.self] else {
                 var runContext = context
-                applyRubyOffset(for: run, to: &runContext)
+                applyRubyOffset(for: run, centers: rubyCenters, to: &runContext)
                 runContext.draw(run)
                 continue
             }
@@ -207,7 +209,7 @@ struct LyricGlowTextRenderer: TextRenderer {
             let state = visualState(for: timing)
             let bounds = run.typographicBounds.rect
             var runContext = context
-            applyRubyOffset(for: run, to: &runContext)
+            applyRubyOffset(for: run, centers: rubyCenters, to: &runContext)
             applyLift(
                 to: &runContext,
                 progress: state.liftProgress,
@@ -253,11 +255,13 @@ struct LyricGlowTextRenderer: TextRenderer {
 
     private func applyRubyOffset(
         for run: Text.Layout.Run,
+        centers: LyricRubyRunPlacement.Centers,
         to context: inout GraphicsContext
     ) {
-        let horizontalOffset =
-            run[LyricRubyPlacementTextAttribute.self]?
-                .horizontalOffset ?? 0
+        let horizontalOffset = LyricRubyRunPlacement.horizontalOffset(
+            for: run,
+            centers: centers
+        )
         guard horizontalOffset != 0 else { return }
         context.translateBy(x: horizontalOffset, y: 0)
     }

@@ -815,9 +815,12 @@
 "ui.settings.lyrics.content.show_romanization" = "Show Pronunciation (Romanization)";
 "ui.settings.lyrics.content.show_translation" = "Show Lyric Translation";
 "ui.settings.lyrics.content.romanization_display_range" = "Romanization Display Range";
+"ui.settings.lyrics.content.romanization_reading_alignment" = "Align by Japanese Reading";
+"ui.settings.lyrics.content.romanization_reading_alignment.footer" = "Aligns romanization to each word's dictionary reading, so 魂 sits as a whole under \"tamashii\".";
+"ui.settings.lyrics.content.romanization_reading_alignment.summary" = "Align romanization by word reading.";
 "ui.settings.lyrics.content.translation_display_range" = "Translation Display Range";
 "ui.settings.lyrics.content.section.translation_pronunciation" = "Translation & Pronunciation";
-"ui.settings.lyrics.content.translation.footer" = "Uses yromalrc/romalrc and ytlrc/tlyric supplied by NetEase Cloud Music. In the Apple Music style, romanization appears beneath the main lyrics and aligns with the original words. Translation appears on the next level as a static full line.";
+"ui.settings.lyrics.content.translation.footer" = "Uses yromalrc and ytlrc from NetEase Cloud Music. Romanization aligns beneath the main lyrics; translation stays a static full line.";
 "ui.settings.lyrics.content.romanization_size" = "Romanization Size";
 "ui.settings.lyrics.content.romanization_brightness" = "Romanization Brightness";
 "ui.settings.lyrics.content.section.romanization_style" = "Romanization Style";
@@ -1867,6 +1870,11 @@
 "ui.desktop.settings.maintenance" = "Maintenance";
 "ui.desktop.settings.show_onboarding_again" = "Show Welcome Dialog Again";
 "ui.desktop.settings.refresh_all_content" = "Refresh All NetEase Content";
+"ui.desktop.settings.button.repair" = "Repair";
+"ui.desktop.settings.button.clear" = "Clear";
+"ui.desktop.settings.button.show" = "Show";
+"ui.desktop.settings.button.optimize" = "Compact";
+"ui.desktop.settings.button.reset" = "Reset";
 "ui.desktop.settings.privacy" = "Privacy";
 "ui.desktop.settings.privacy.message" = "Account cookies, the download library, and playback settings are stored only on this Mac. Song Recognition uploads only the audio fingerprint generated on this device.";
 "ui.desktop.lyrics.fixed.responsive_font_sizes" = "24 / 28 / 38 / 50 / 72 pt (by column width)";

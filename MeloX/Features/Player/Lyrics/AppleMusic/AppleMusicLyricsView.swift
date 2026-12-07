@@ -612,6 +612,8 @@ struct AppleMusicLyricsView: View {
                     showsRomanization:
                         settings.lyricsRomanizationEnabled
                         && showsRomanization,
+                    usesRomanizationReadingAlignment:
+                        settings.lyricsRomanizationReadingAlignment,
                     includesRomanization: true,
                     reservesAnnotationSpace:
                         context.reservesAnnotationSpace,
@@ -1249,6 +1251,9 @@ struct AppleMusicLyricsView: View {
                             showsRomanization:
                                 settings.lyricsRomanizationEnabled
                                 && showsRomanization,
+                            usesRomanizationReadingAlignment:
+                                settings
+                                    .lyricsRomanizationReadingAlignment,
                             includesRomanization: true,
                             reservesAnnotationSpace:
                                 (
