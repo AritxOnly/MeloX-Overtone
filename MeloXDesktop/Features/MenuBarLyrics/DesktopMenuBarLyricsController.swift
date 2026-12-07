@@ -218,7 +218,8 @@ final class DesktopMenuBarLyricsController: NSObject {
     /// from the right edge (menu bar extras are laid out from the right on
     /// every display) and are dimmed like the rest of an inactive menu bar.
     /// A display hides its overlay while the item would overlap its camera
-    /// notch, where macOS draws nothing.
+    /// notch, where macOS draws nothing, and when "Displays have separate
+    /// Spaces" is off, because then only the active display has a menu bar.
     private func updateOverlays() {
         guard let button = statusItem?.button,
               let window = button.window,
@@ -259,7 +260,11 @@ final class DesktopMenuBarLyricsController: NSObject {
             let isUnderNotch = Self.notchRange(on: screen).map {
                 frame.maxX > $0.lowerBound && frame.minX < $0.upperBound
             } ?? false
-            let isVisible = !isUnderNotch
+            // Without "Displays have separate Spaces" only the active
+            // display has a menu bar; the others have nothing to sit in.
+            let hasMenuBar = isActive || NSScreen.screensHaveSeparateSpaces
+            let isVisible = hasMenuBar
+                && !isUnderNotch
                 && frame.minX >= screen.frame.minX
                 && (!isActive || window.occlusionState.contains(.visible))
 
