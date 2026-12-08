@@ -91,6 +91,15 @@ struct SynchronizedLyricText: View {
     let isBackgroundVocalPresentation: Bool
     let playbackScaleRange: ClosedRange<CGFloat>?
     let playbackScaleStartDelay: TimeInterval
+    /// Staggered entrance applied while timed lyrics are animating.
+    let wordEntrance: LyricWordEntrance?
+    /// Clock for `wordEntrance` on lines drawn without timing. The static
+    /// rendering has no playback clock of its own, so a host animating an
+    /// untimed line's entrance supplies one. `nil` draws it in place.
+    let untimedEntranceTime: TimeInterval?
+    /// Gap between the lyric and its annotations, for compact hosts such as
+    /// the menu bar. `nil` uses the lyrics view's standard spacing.
+    let annotationSpacingOverride: CGFloat?
     private let synchronizedText: Text
     private let pseudoSynchronizedText: Text
     private let layoutStableText: Text
@@ -129,8 +138,14 @@ struct SynchronizedLyricText: View {
         motionProfile: AppleMusicLyricsMotionProfile? = nil,
         isBackgroundVocalPresentation: Bool = false,
         playbackScaleRange: ClosedRange<CGFloat>? = nil,
-        playbackScaleStartDelay: TimeInterval = 0
+        playbackScaleStartDelay: TimeInterval = 0,
+        wordEntrance: LyricWordEntrance? = nil,
+        untimedEntranceTime: TimeInterval? = nil,
+        annotationSpacingOverride: CGFloat? = nil
     ) {
+        self.wordEntrance = wordEntrance
+        self.untimedEntranceTime = untimedEntranceTime
+        self.annotationSpacingOverride = annotationSpacingOverride
         self.line = line
         self.isPlaybackLine = isPlaybackLine
         self.isVocalActive = isVocalActive ?? isPlaybackLine
@@ -400,7 +415,8 @@ struct SynchronizedLyricText: View {
         Group {
             if usesRubyLayout {
                 rubyText(
-                    at: timedPlaybackRange?.lowerBound ?? 0,
+                    at: untimedEntranceTime
+                        ?? timedPlaybackRange?.lowerBound ?? 0,
                     appliesTimingEffects: false
                 )
             } else {
@@ -417,7 +433,8 @@ struct SynchronizedLyricText: View {
                     )
                     .textRenderer(
                         lyricTextRenderer(
-                            at: timedPlaybackRange?.lowerBound ?? 0,
+                            at: untimedEntranceTime
+                                ?? timedPlaybackRange?.lowerBound ?? 0,
                             appliesTimingEffects: false
                         )
                     )
@@ -505,7 +522,10 @@ struct SynchronizedLyricText: View {
                 centersLines: alignment == .center
             ),
             appliesTimingEffects: appliesTimingEffects,
-            timingEffectsStrength: timingEffectsStrength
+            timingEffectsStrength: timingEffectsStrength,
+            entrance: appliesTimingEffects || untimedEntranceTime != nil
+                ? wordEntrance
+                : nil
         )
     }
 
@@ -569,7 +589,10 @@ struct SynchronizedLyricText: View {
             playbackTime: playbackTime,
             rendererStyle: lyricRendererStyle,
             appliesTimingEffects: appliesTimingEffects,
-            timingEffectsStrength: timingEffectsStrength
+            timingEffectsStrength: timingEffectsStrength,
+            entrance: appliesTimingEffects || untimedEntranceTime != nil
+                ? wordEntrance
+                : nil
         )
     }
 
@@ -675,6 +698,9 @@ struct SynchronizedLyricText: View {
     /// Generic LyricsSpecs builder sets `translationSpacing = 7`; the legacy
     /// editable layout keeps its 4pt annotation gap.
     private var annotationSpacing: CGFloat {
+        if let annotationSpacingOverride {
+            return annotationSpacingOverride
+        }
         if let motionProfile {
             return CGFloat(motionProfile.translationSpacing)
         }

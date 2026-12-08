@@ -36,6 +36,11 @@ struct DesktopSettingsView: View {
             .tabViewStyle(.automatic)
             .toggleStyle(.switch)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onChange(of: DesktopSettingsRoute.shared.requestID, initial: true) { _, _ in
+                if DesktopSettingsRoute.shared.destination == .menuBarLyrics {
+                    selection = .playback
+                }
+            }
 
             Divider()
 
@@ -127,6 +132,11 @@ private struct DesktopPlaybackAndLyricsSettingsView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .onChange(of: DesktopSettingsRoute.shared.requestID, initial: true) { _, _ in
+            if DesktopSettingsRoute.shared.destination == .menuBarLyrics {
+                page = .lyrics
+            }
         }
     }
 
