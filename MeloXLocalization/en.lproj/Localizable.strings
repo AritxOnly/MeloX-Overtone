@@ -2440,3 +2440,11 @@
 "ui.sync.account_changed" = "Login changed before submission";
 "ui.sync.at_read" = "Reported seconds accepted by this read";
 "ui.sync.no_growth" = "At this reading, duration submissions had been accepted and the account total had not increased.";
+"ui.desktop.artist.search_prompt" = "Search This Artist";
+"ui.desktop.artist.search_albums" = "Search This Artist’s Albums";
+"ui.desktop.artist.search_songs" = "Search This Artist’s Songs";
+"ui.desktop.artist.search_loading" = "Searching all releases…";
+"ui.desktop.collection.search_empty" = "No results match your search.";
+"ui.desktop.artist.all_albums" = "All Albums";
+"ui.desktop.artist.all_songs" = "All Songs";
+"ui.desktop.artist.catalog_empty" = "No releases available";

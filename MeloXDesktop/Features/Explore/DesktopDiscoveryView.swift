@@ -82,7 +82,7 @@ struct DesktopDiscoveryView: View {
                         DesktopSectionHeader(title: L10n.string("ui.desktop.explore.popular_artists"))
                         LazyVGrid(columns: columns, spacing: 20) {
                             ForEach(model.home.topArtists.prefix(18)) { artist in
-                                DesktopMediaCard(title: artist.name, subtitle: artist.aliases.first, artworkURL: artist.artworkURL,
+                                DesktopMediaCard(title: artist.name, subtitle: artist.aliases.first, linksTitle: true, artworkURL: artist.artworkURL,
                                                  isCircular: true, action: { model.ui.navigate(to: .artist(artist.id)) })
                             }
                         }
@@ -156,7 +156,7 @@ struct DesktopReleasesView: View {
                     DesktopSectionHeader(title: L10n.string("ui.albums.new.title"))
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 140, maximum: 205), spacing: 18)], spacing: 20) {
                         ForEach(albums) { album in
-                            DesktopMediaCard(title: album.name, subtitle: album.artistText, artworkURL: album.artworkURL,
+                            DesktopMediaCard(title: album.name, creditArtists: album.artists, artworkURL: album.artworkURL,
                                              action: { model.ui.navigate(to: .album(album.id)) })
                         }
                     }

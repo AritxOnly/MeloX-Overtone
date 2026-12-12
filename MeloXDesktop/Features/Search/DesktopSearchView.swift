@@ -498,7 +498,7 @@ struct DesktopSearchView: View {
                 ForEach(albums) { album in
                     DesktopMediaCard(
                         title: album.name,
-                        subtitle: album.artistText,
+                        creditArtists: album.artists,
                         artworkURL: album.artworkURL,
                         action: { model.ui.navigate(to: .album(album.id)) },
                         playAction: { play(album) }
@@ -518,6 +518,7 @@ struct DesktopSearchView: View {
                     DesktopMediaCard(
                         title: artist.name,
                         subtitle: artist.aliases.first,
+                        linksTitle: true,
                         artworkURL: artist.artworkURL,
                         isCircular: true,
                         action: { model.ui.navigate(to: .artist(artist.id)) }

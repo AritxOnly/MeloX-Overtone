@@ -89,25 +89,13 @@ struct DesktopNowPlayingPlayerColumn: View {
                     )
                 )
                 .lineLimit(1)
-            Text(
-                [
-                    model.player.currentSong?.artistText,
-                    model.player.currentSong?.album?.name,
-                ]
-                .compactMap { $0 }
-                .joined(
-                    separator: L10n.string(
-                        "ui.common.title_detail_separator"
-                    )
-                )
-            )
+            DesktopMusicCredits(song: model.player.currentSong, color: .white.opacity(0.60))
             .font(
                 .system(
                     size: 14 * elementScale,
                     weight: .medium
                 )
             )
-            .foregroundStyle(.white.opacity(0.60))
             .lineLimit(1)
         }
     }

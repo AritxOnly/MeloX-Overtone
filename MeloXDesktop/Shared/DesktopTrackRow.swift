@@ -72,16 +72,23 @@ struct DesktopTrackRow: View {
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                 if showsArtwork {
-                    Text(showsAlbumColumn == true ? song.album?.name ?? subtitle : subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Group {
+                        if showsAlbumColumn == true, let album = song.album {
+                            DesktopMusicCredits(album: album, linksEnabled: !song.isPodcastProgram)
+                        } else if song.musicSource != nil {
+                            Text(subtitle)
+                        } else {
+                            DesktopMusicCredits(artists: song.artists, linksEnabled: !song.isPodcastProgram)
+                        }
+                    }.font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
 
             Spacer(minLength: 12)
 
             if showsAlbumColumn ?? !showsArtwork {
-                Text(showsArtwork ? song.artistText : song.album?.name ?? "")
+                DesktopMusicCredits(artists: showsArtwork ? song.artists : [], album: showsArtwork ? nil : song.album, linksEnabled: !song.isPodcastProgram)
                     .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .frame(maxWidth: 180, alignment: .leading)
             }

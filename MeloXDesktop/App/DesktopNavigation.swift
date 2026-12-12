@@ -88,6 +88,7 @@ enum DesktopRoute: Hashable {
     case listeningRank(Int)
     case activity(InboxFeed)
     case conversation(NeteaseMessageContact)
+    case artistCatalog(id: Int, name: String, kind: DesktopArtistCatalogKind)
     case dailySongs
     case playlistCategory(String)
     case releases

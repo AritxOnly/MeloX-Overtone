@@ -442,11 +442,13 @@ final class PlayerStore {
         in songs: [Song]? = nil,
         sourceID: Int? = nil,
         startAt: TimeInterval = 0,
-        fullAlbum: Bool = false
+        fullAlbum: Bool = false,
+        inListedOrder: Bool = false
     ) async {
         recordCurrentPlayback()
         isHeartModeActive = false
         if let songs, !songs.isEmpty {
+            if inListedOrder && isShuffled { toggleShuffle() }
             let index = songs.firstIndex(where: { $0.id == song.id }) ?? 0
             playbackQueue.replace(with: songs, startingAt: index, isFullAlbum: fullAlbum)
             if fullAlbum { updateQueueModeIndicator() }

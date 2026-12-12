@@ -2440,3 +2440,11 @@
 "ui.sync.account_changed" = "上报前登录账号已变更";
 "ui.sync.at_read" = "读取时本机已接收的上报秒数";
 "ui.sync.no_growth" = "截至本次读取，网易云已接收时长上报，账号足迹暂未增长。";
+"ui.desktop.artist.search_prompt" = "在艺人中搜索";
+"ui.desktop.artist.search_albums" = "在艺人专辑中搜索";
+"ui.desktop.artist.search_songs" = "在艺人歌曲中搜索";
+"ui.desktop.artist.search_loading" = "正在搜索全部作品…";
+"ui.desktop.collection.search_empty" = "没有找到匹配的内容。";
+"ui.desktop.artist.all_albums" = "全部专辑";
+"ui.desktop.artist.all_songs" = "全部歌曲";
+"ui.desktop.artist.catalog_empty" = "暂无可显示的作品";

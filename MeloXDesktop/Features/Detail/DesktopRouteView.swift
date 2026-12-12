@@ -10,6 +10,10 @@ struct DesktopRouteView: View {
             DesktopAlbumDetailView(albumID: id)
         case .artist(let id):
             DesktopArtistDetailView(artistID: id)
+                .id(id)
+        case .artistCatalog(let id, let name, let kind):
+            DesktopArtistCatalogView(artistID: id, artistName: name, kind: kind)
+                .id(route)
         case .listeningRank(let id):
             DesktopListeningRankView(userID: id)
         case .profile(let profile):
@@ -58,7 +62,10 @@ struct DesktopCollectionHeader: View {
     let artworkURL: URL?
     let kind: String
     let title: String
-    let subtitle: String?
+    var subtitle: String? = nil
+    var artists: [Artist] = []
+    var album: Album? = nil
+    var linksEnabled = true
     let metadata: String?
     let description: String?
     let songs: [Song]
@@ -109,7 +116,10 @@ struct DesktopCollectionHeader: View {
         VStack(alignment: .leading, spacing: 4) {
             Spacer(minLength: 4)
             Text(title).font(.system(size: 25, weight: .bold)).lineLimit(2)
-            if let subtitle, !subtitle.isEmpty {
+            if !artists.isEmpty || album != nil {
+                DesktopMusicCredits(artists: artists, album: album, linksEnabled: linksEnabled, color: .primary)
+                    .font(.system(size: 24)).lineLimit(2)
+            } else if let subtitle, !subtitle.isEmpty {
                 Text(subtitle).font(.system(size: 24)).lineLimit(2)
             }
             Text([kind, metadata].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))

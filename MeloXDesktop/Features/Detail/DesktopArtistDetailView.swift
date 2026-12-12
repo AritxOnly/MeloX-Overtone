@@ -16,6 +16,20 @@ struct DesktopArtistDetailView: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var artworkPalette: ArtworkDetailPalette?
+    @State private var albumPages = DesktopArtistCatalogPages()
+    @State private var catalogSongs: [Song] = []
+    @State private var songPages = DesktopArtistCatalogPages()
+    @State private var searchQuery = ""
+    @State private var albumRetry = 0
+    @State private var songRetry = 0
+
+    private let columns = [
+        GridItem(.adaptive(minimum: 145, maximum: 205), spacing: 20)
+    ]
+
+    private var keyword: String { searchQuery.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var isSearching: Bool { !keyword.isEmpty }
+
     @State private var showsAllSongs = false
     private var palette: ArtworkDetailPalette {
         artworkPalette?.collectionPalette(for: colorScheme) ?? .fallback(prefersDarkAppearance: colorScheme == .dark)
@@ -38,48 +52,56 @@ struct DesktopArtistDetailView: View {
                             .overlay { artistHero(artist) }
                             .clipped()
 
-                        HStack(alignment: .top, spacing: 36) {
-                            VStack(alignment: .leading, spacing: 12) {
-                                DesktopSectionHeader(title: L10n.string("ui.desktop.artist.latest_releases"))
-                                if let latest = albums.max(by: { ($0.publishTime ?? 0) < ($1.publishTime ?? 0) }) {
-                                    Button { model.ui.navigate(to: .album(latest.id)) } label: {
-                                        HStack(spacing: 16) {
-                                            DesktopArtworkView(url: latest.artworkURL, cornerRadius: 16)
-                                                .frame(width: 96, height: 96)
-                                            Text(latest.name).font(.title3.bold()).lineLimit(3)
-                                            Spacer()
+                        if isSearching {
+                            releasesAndSongs(for: artist).padding(.horizontal, 34)
+                        } else {
+                            HStack(alignment: .top, spacing: 36) {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    DesktopSectionHeader(title: L10n.string("ui.desktop.artist.latest_releases"), trailingTitle: L10n.string("ui.common.view_all")) {
+                                        model.ui.navigate(to: .artistCatalog(id: artist.id, name: artist.name, kind: .albums))
+                                    }
+                                    if let latest = albums.max(by: { ($0.publishTime ?? 0) < ($1.publishTime ?? 0) }) {
+                                        Button { model.ui.navigate(to: .album(latest.id)) } label: {
+                                            HStack(spacing: 16) {
+                                                DesktopArtworkView(url: latest.artworkURL, cornerRadius: 16)
+                                                    .frame(width: 96, height: 96)
+                                                Text(latest.name).font(.title3.bold()).lineLimit(3)
+                                                Spacer()
+                                            }
+                                            .padding(12)
+                                            .background(.quaternary, in: .rect(cornerRadius: 30))
                                         }
-                                        .padding(12)
-                                        .background(.quaternary, in: .rect(cornerRadius: 30))
+                                        .buttonStyle(.plain)
                                     }
-                                    .buttonStyle(.plain)
                                 }
-                            }
-                            .frame(maxWidth: 345, alignment: .topLeading)
+                                .frame(maxWidth: 345, alignment: .topLeading)
 
-                            VStack(alignment: .leading, spacing: 12) {
-                                DesktopSectionHeader(title: L10n.string("ui.artist.popular_songs"))
-                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 208), spacing: 16)], alignment: .leading, spacing: 4) {
-                                    ForEach(Array((showsAllSongs ? songs : Array(songs.prefix(6))).enumerated()), id: \.element.id) { index, song in
-                                        DesktopTrackRow(song: song, index: index, songs: songs, sourceID: artist.id, showsArtwork: true, shelf: true)
+                                VStack(alignment: .leading, spacing: 12) {
+                                    DesktopSectionHeader(title: L10n.string("ui.artist.popular_songs"), trailingTitle: L10n.string("ui.common.view_all")) {
+                                        model.ui.navigate(to: .artistCatalog(id: artist.id, name: artist.name, kind: .songs))
+                                    }
+                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 208), spacing: 16)], alignment: .leading, spacing: 4) {
+                                        ForEach(Array((showsAllSongs ? songs : Array(songs.prefix(6))).enumerated()), id: \.element.id) { index, song in
+                                            DesktopTrackRow(song: song, index: index, songs: songs, sourceID: artist.id, showsArtwork: true, shelf: true)
+                                        }
+                                    }
+                                    if songs.count > 6 {
+                                        Button(showsAllSongs ? L10n.string("ui.common.collapse") : L10n.string("ui.common.view_all")) {
+                                            showsAllSongs.toggle()
+                                        }.buttonStyle(.link)
                                     }
                                 }
-                                if songs.count > 6 {
-                                    Button(showsAllSongs ? L10n.string("ui.common.collapse") : L10n.string("ui.common.view_all")) {
-                                        showsAllSongs.toggle()
-                                    }.buttonStyle(.link)
-                                }
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
                             }
-                            .frame(maxWidth: .infinity, alignment: .topLeading)
-                        }
-                        .padding(.horizontal, 34)
-                        let albumsOnly = albums.filter { !isSingle($0) }
-                        if !albumsOnly.isEmpty {
-                            releases(albumsOnly, title: "ui.common.albums").padding(.horizontal, 34)
-                        }
-                        let singles = albums.filter(isSingle)
-                        if !singles.isEmpty {
-                            releases(singles, title: "ui.artist.singles_and_eps").padding(.horizontal, 34)
+                            .padding(.horizontal, 34)
+                            let albumsOnly = albums.filter { !isSingle($0) }
+                            if !albumsOnly.isEmpty {
+                                releases(albumsOnly, title: "ui.common.albums").padding(.horizontal, 34)
+                            }
+                            let singles = albums.filter(isSingle)
+                            if !singles.isEmpty {
+                                releases(singles, title: "ui.artist.singles_and_eps").padding(.horizontal, 34)
+                            }
                         }
                     }
                 }
@@ -95,7 +117,22 @@ struct DesktopArtistDetailView: View {
             }
         }
         .navigationTitle("")
-        .task(id: artistID) { await load() }
+        .searchable(text: $searchQuery, placement: .toolbar, prompt: "ui.desktop.artist.search_prompt")
+        .task {
+            if artist == nil { await load() }
+        }
+        .task(id: CatalogRequest(isSearching: isSearching, retry: albumRetry)) {
+            guard isSearching || albumPages.nextOffset == 0 else { return }
+            await albumPages.load(all: isSearching, append: { albums.append(contentsOf: $0) }) { offset, limit in
+                try await model.api.artistAlbums(id: artistID, offset: offset, limit: limit)
+            }
+        }
+        .task(id: CatalogRequest(isSearching: isSearching, retry: songRetry)) {
+            guard isSearching else { return }
+            await songPages.load(all: true, append: { catalogSongs.append(contentsOf: $0) }) { offset, limit in
+                try await model.api.artistSongs(id: artistID, offset: offset, limit: limit)
+            }
+        }
         .toolbar {
             if let artist, let url = URL(string: "https://music.163.com/artist?id=\(artist.id)") {
                 ShareLink(item: url).foregroundStyle(.primary)
@@ -143,6 +180,87 @@ struct DesktopArtistDetailView: View {
         }
     }
 
+    private func releasesAndSongs(for artist: Artist) -> some View {
+        HStack(alignment: .top, spacing: 36) {
+            albumSection(for: artist)
+            songSection(for: artist)
+        }
+    }
+
+    private func albumSection(for artist: Artist) -> some View {
+        let visibleAlbums = isSearching
+            ? albums.filter { $0.matchesArtistCatalogSearch(keyword) }
+            : Array(albums.prefix(8))
+
+        return VStack(alignment: .leading, spacing: 12) {
+            DesktopSectionHeader(
+                title: isSearching ? DesktopArtistCatalogKind.albums.title
+                    : L10n.string("ui.desktop.artist.latest_releases"),
+                trailingTitle: L10n.string("ui.common.view_all")
+            ) {
+                model.ui.navigate(to: .artistCatalog(id: artist.id, name: artist.name, kind: .albums))
+            }
+            if isSearching {
+                DesktopArtistSearchStatus(
+                    hasMore: albumPages.hasMore, errorMessage: albumPages.errorMessage,
+                    isEmpty: visibleAlbums.isEmpty, retry: { albumRetry += 1 }
+                )
+            } else if albumPages.nextOffset == 0 && albumPages.hasMore {
+                DesktopCollectionPaginationFooter(
+                    isLoading: true, failureMessage: albumPages.errorMessage,
+                    loadingTitle: L10n.string("ui.common.loading"),
+                    action: { albumRetry += 1 }
+                )
+            }
+            LazyVGrid(columns: columns, spacing: 22) {
+                ForEach(visibleAlbums) { album in
+                    DesktopMediaCard(
+                        title: album.name,
+                        creditArtists: album.artists,
+                        artworkURL: album.artworkURL,
+                        action: { model.ui.navigate(to: .album(album.id)) },
+                        playAction: { play(album) }
+                    )
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    private func songSection(for artist: Artist) -> some View {
+        let visibleSongs = isSearching
+            ? catalogSongs.filter { $0.matchesArtistCatalogSearch(keyword) }
+            : Array(songs.prefix(12))
+
+        return VStack(alignment: .leading, spacing: 12) {
+            DesktopSectionHeader(
+                title: isSearching ? DesktopArtistCatalogKind.songs.title
+                    : L10n.string("ui.artist.popular_songs"),
+                trailingTitle: L10n.string("ui.common.view_all")
+            ) {
+                model.ui.navigate(to: .artistCatalog(id: artist.id, name: artist.name, kind: .songs))
+            }
+            if isSearching {
+                DesktopArtistSearchStatus(
+                    hasMore: songPages.hasMore, errorMessage: songPages.errorMessage,
+                    isEmpty: visibleSongs.isEmpty, retry: { songRetry += 1 }
+                )
+            }
+            DesktopCollectionTrackList(
+                songs: visibleSongs, sourceID: artist.id,
+                onPlaySong: { song in
+                    await model.player.play(song, in: visibleSongs, sourceID: artist.id, inListedOrder: isSearching)
+                }
+            )
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    private struct CatalogRequest: Equatable {
+        let isSearching: Bool
+        let retry: Int
+    }
+
     private func isSingle(_ album: Album) -> Bool {
         let type = album.type?.lowercased() ?? ""
         return type.contains("single") || type.contains("ep") || type.contains("单曲")
@@ -154,7 +272,7 @@ struct DesktopArtistDetailView: View {
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 16) {
                     ForEach(releases) { album in
-                        DesktopMediaCard(title: album.name, subtitle: album.artistText, artworkURL: album.artworkURL,
+                        DesktopMediaCard(title: album.name, creditArtists: album.artists, artworkURL: album.artworkURL,
                                      action: { model.ui.navigate(to: .album(album.id)) }, playAction: { play(album) }).frame(width: 152)
                     }
                 }
@@ -211,7 +329,6 @@ struct DesktopArtistDetailView: View {
             try Task.checkCancellation()
             artist = detail.0
             songs = detail.1
-            albums = detail.2
             isFollowed = detail.0.isFollowed
                 || model.library.contains(artist: detail.0)
             let headerInfo = await header

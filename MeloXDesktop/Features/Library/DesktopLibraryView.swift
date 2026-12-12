@@ -328,7 +328,7 @@ struct DesktopLibraryView: View {
     }
 
     private func libraryAlbumCard(_ album: Album) -> some View {
-        DesktopMediaCard(title: album.name, subtitle: album.artistText, artworkURL: album.artworkURL,
+        DesktopMediaCard(title: album.name, creditArtists: album.artists, artworkURL: album.artworkURL,
                          action: { model.ui.navigate(to: .album(album.id)) })
     }
 
@@ -387,8 +387,8 @@ struct DesktopLibraryView: View {
                     }
                 }.width(min: 150, ideal: 245)
                 TableColumn("ui.common.duration") { Text($0.durationText).monospacedDigit() }.width(50)
-                TableColumn("ui.common.artist") { Text($0.artistText).lineLimit(1) }
-                TableColumn("ui.common.album") { Text($0.album?.name ?? "").lineLimit(1) }
+                TableColumn("ui.common.artist") { DesktopMusicCredits(artists: $0.artists, linksEnabled: !$0.isPodcastProgram).lineLimit(1) }
+                TableColumn("ui.common.album") { DesktopMusicCredits(album: $0.album, linksEnabled: !$0.isPodcastProgram).lineLimit(1) }
                 TableColumn("ui.common.download") { song in
                     if model.downloads.contains(songID: song.id) { Image(systemName: "arrow.down.circle") }
                 }.width(44)
