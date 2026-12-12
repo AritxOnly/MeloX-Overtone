@@ -12,11 +12,15 @@ extension LyricsDocument {
                 let words = lyric.syllables.enumerated().map { i, word in
                     LyricWord(id: String(i), text: word.text, range: LyricRange(word.startTime, word.endTime))
                 }
-                let romanizations = lyric.romanization.map { text in
+                let romanizations: [LyricTextLayer] = lyric.romanization.map { text in
                     let syllables: [LyricSyllable]
                     if readingAlignment {
                         let units = LyricRomanizationAligner.units(for: lyric, activeSyllables: lyric.syllables, usesReadingAlignment: true)
+                        #if os(iOS)
                         syllables = units.filter(\.hasAuthoredRomanizationTiming).flatMap(\.romanizationSyllables)
+                        #else
+                        syllables = units.flatMap(\.romanizationSyllables)
+                        #endif
                     } else {
                         syllables = lyric.romanizationSyllables
                     }
