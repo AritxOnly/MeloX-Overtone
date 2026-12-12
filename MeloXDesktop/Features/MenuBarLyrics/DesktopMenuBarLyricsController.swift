@@ -20,6 +20,11 @@ final class DesktopMenuBarLyricsController: NSObject {
     /// `installStatusItem()` for why the lyric isn't inside the button.
     private var overlays: [CGDirectDisplayID: NSPanel] = [:]
     private var overlayMetrics: [CGDirectDisplayID: DesktopMenuBarLyricsOverlayMetrics] = [:]
+    /// Distance from a display's right edge to the status item, measured
+    /// while that display's menu bar was active. Its button frame is exact
+    /// only there, and displays lay out their menu bar extras at their own
+    /// scale, so another display's distance would place the item wrongly.
+    private var statusItemInsets: [CGDirectDisplayID: CGFloat] = [:]
     private var overlayAppearance: NSAppearance?
     private var statusWindowObservers: [NSObjectProtocol] = []
     private var appearanceObservation: NSKeyValueObservation?
@@ -242,6 +247,9 @@ final class DesktopMenuBarLyricsController: NSObject {
             fallback: buttonFrame.height
         )
         let distanceFromRight = activeScreen.frame.maxX - buttonFrame.maxX
+        if let activeID = Self.displayID(of: activeScreen) {
+            statusItemInsets[activeID] = distanceFromRight
+        }
 
         var liveIDs = Set<CGDirectDisplayID>()
         for screen in NSScreen.screens {
@@ -249,10 +257,15 @@ final class DesktopMenuBarLyricsController: NSObject {
             liveIDs.insert(id)
             let isActive = screen == activeScreen
             let barHeight = Self.menuBarHeight(on: screen, fallback: activeBarHeight)
+            // Use the distance this display showed while it was active. Only
+            // a display that has never been active borrows the active one's.
+            let inset = isActive
+                ? distanceFromRight
+                : statusItemInsets[id] ?? distanceFromRight
             let frame = CGRect(
                 x: isActive
                     ? buttonFrame.minX
-                    : screen.frame.maxX - distanceFromRight - buttonFrame.width,
+                    : screen.frame.maxX - inset - buttonFrame.width,
                 y: screen.frame.maxY - barHeight,
                 width: buttonFrame.width,
                 height: barHeight
@@ -293,6 +306,7 @@ final class DesktopMenuBarLyricsController: NSObject {
             overlay.contentView = nil
             overlays[id] = nil
             overlayMetrics[id] = nil
+            statusItemInsets[id] = nil
         }
     }
 
