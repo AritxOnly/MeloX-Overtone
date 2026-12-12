@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SearchView: View {
+    @Environment(\.musicUsesSidebar) private var usesTabletNavigation
     let focusRequestToken: Int
     @FocusState private var focused: Bool
     @Environment(PlayerStore.self) private var player
@@ -105,6 +106,7 @@ struct SearchView: View {
     }
 
     private var placement: SearchFieldPlacement {
+        if usesTabletNavigation { return .navigationBarDrawer(displayMode: .always) }
         if #available(iOS 27, *) { return .toolbarPrincipal }
         return .navigationBarDrawer(displayMode: .always)
     }
