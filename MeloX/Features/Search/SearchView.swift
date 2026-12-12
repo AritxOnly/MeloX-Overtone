@@ -57,6 +57,10 @@ struct SearchView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .visibleDetailNavigationBar()
                 .modifier(TabRootNavigationBar())
+                .searchScopes($inLibrary, activation: .onSearchPresentation) {
+                    Text("ui.search.music_catalog").tag(false)
+                    Text("ui.search.personal_library").tag(true)
+                }
             }
         }
         .navigationTitle("ui.navigation.search")
@@ -65,12 +69,6 @@ struct SearchView: View {
             query = value
         }), isPresented: $presented, placement: placement, prompt: "ui.search.prompt")
         .searchFocused($focused)
-        .searchScopes($inLibrary, activation: .onSearchPresentation) {
-            if submitted == nil {
-                Text("ui.search.music_catalog").tag(false)
-                Text("ui.search.personal_library").tag(true)
-            }
-        }
         .onSubmit(of: .search) { submit(keywords) }
         .onChange(of: focused) { _, editing in
             if editing { submitted = nil }
