@@ -4,6 +4,9 @@ import WebKit
 struct DesktopLoginView: View {
     @Environment(DesktopAppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    private enum Method { case sms, qr, web }
+    @State private var method = Method.sms
+    @State private var fields = SMSLoginFields()
     @State private var isLoading = true
     @State private var errorMessage: String?
 
@@ -15,14 +18,16 @@ struct DesktopLoginView: View {
                 VStack(spacing: 2) {
                     Text("ui.account.login_netease")
                         .font(.headline)
-                    Text("ui.desktop.login.direct_connection")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    if method == .web {
+                        Text("ui.desktop.login.direct_connection")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 Spacer()
                 ProgressView()
                     .controlSize(.small)
-                    .opacity(isLoading ? 1 : 0)
+                    .opacity(method == .web && isLoading ? 1 : 0)
                     .frame(width: 44)
             }
             .padding(.horizontal, 18)
@@ -30,7 +35,19 @@ struct DesktopLoginView: View {
 
             Divider()
 
-            DesktopNeteaseLoginWebView(isLoading: $isLoading)
+            Picker("ui.account.login.method", selection: $method) {
+                Text("ui.account.login.sms").tag(Method.sms)
+                Text("ui.account.login.qr").tag(Method.qr)
+                Text("ui.account.login.web").tag(Method.web)
+            }.pickerStyle(.segmented).labelsHidden().frame(width: 280).padding()
+            switch method {
+            case .sms:
+                SMSLoginView(fields: $fields).formStyle(.grouped)
+            case .qr:
+                QRLoginView()
+            case .web:
+                DesktopNeteaseLoginWebView(isLoading: $isLoading)
+                    .task { await waitForAuthenticatedCookie() }
                 .overlay(alignment: .bottom) {
                     if let errorMessage {
                         Text(errorMessage)
@@ -40,9 +57,11 @@ struct DesktopLoginView: View {
                             .padding()
                     }
                 }
+            }
         }
-        .frame(width: 880, height: 680)
-        .task { await waitForAuthenticatedCookie() }
+        .environment(model.api)
+        .environment(model.settings)
+        .frame(width: method == .web ? 760 : 480, height: method == .web ? 560 : 440)
     }
 
     private func waitForAuthenticatedCookie() async {

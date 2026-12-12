@@ -15,23 +15,17 @@ struct DesktopMediaCard: View {
     @State private var isHovered = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: isCircular ? .center : .leading, spacing: 3) {
             ZStack(alignment: .bottomTrailing) {
                 Button(action: action) {
                     Group {
                         if isCircular {
                             DesktopCircularArtworkView(url: artworkURL)
                         } else {
-                            DesktopArtworkView(url: artworkURL, cornerRadius: 9)
+                            DesktopArtworkView(url: artworkURL, cornerRadius: 6)
                         }
                     }
                     .aspectRatio(1, contentMode: .fit)
-                    .scaleEffect(isHovered ? 1.018 : 1)
-                    .shadow(
-                        color: .black.opacity(isHovered ? 0.20 : 0.08),
-                        radius: isHovered ? 12 : 4,
-                        y: isHovered ? 6 : 2
-                    )
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
@@ -70,7 +64,7 @@ struct DesktopMediaCard: View {
             }
 
             Text(title)
-                .font(.system(size: 14, weight: .medium))
+                .font(.system(size: 13, weight: .regular))
                 .lineLimit(1)
             if let subtitle, !subtitle.isEmpty {
                 Text(subtitle)
@@ -183,12 +177,12 @@ struct DesktopSectionHeader: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
-                .font(.system(size: 23, weight: .bold))
+                .font(.system(size: 17, weight: .bold))
             Spacer()
             if let trailingTitle, let action {
                 Button(trailingTitle, action: action)
                     .buttonStyle(.plain)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(.tint)
             }
         }
     }

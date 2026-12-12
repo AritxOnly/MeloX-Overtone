@@ -46,6 +46,10 @@ enum AudioPlaybackSessionConfigurator { static func activate() throws {} }
 }
 @MainActor final class AudioPlaybackDeck {
     static var instances: [AudioPlaybackDeck] = []
+    var queuedContext: PreparedAutoMixContext?
+    var onQueuedTrackStarted: ((PreparedAutoMixContext) -> Void)?
+    func enqueue(_ context: PreparedAutoMixContext) async { queuedContext = context }
+    func cancelQueuedEntry() { queuedContext = nil }
     var onStateChanged: (() -> Void)?
     var onSeekCompleted: (() -> Void)?
     var onEnded: (() -> Void)?

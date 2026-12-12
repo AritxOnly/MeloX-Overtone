@@ -8,17 +8,38 @@ struct DesktopNowPlayingPlayerColumn: View {
     let tint: Color
     let isActive: Bool
 
+    let showsMotionArtwork: Bool
+    let canToggleArtwork: Bool
+    let artworkAction: () -> Void
+    @AppStorage("motionArtworkEnabled") private var motionEnabled = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var motionURL: URL?
+
     var body: some View {
         let elementScale = layout.elementScale
 
         VStack(alignment: .leading, spacing: 0) {
-            DesktopNowPlayingArtwork(
-                artworkURL: model.player.currentSong?.album?.artworkURL,
-                songName: model.player.currentSong?.name,
-                pausedSize: layout.artworkSize,
-                isPlaying: model.player.isPlaying,
-                shrinksWhenPaused: model.settings.shrinksPausedArtwork
-            )
+            Button(action: artworkAction) {
+                DesktopNowPlayingArtwork(
+                    artworkURL: model.player.currentSong?.album?.artworkURL,
+                    songName: model.player.currentSong?.name,
+                    pausedSize: layout.artworkSize,
+                    isPlaying: model.player.isPlaying,
+                    shrinksWhenPaused: model.settings.shrinksPausedArtwork,
+                    motionURL: showsMotionArtwork && motionEnabled && !reduceMotion ? motionURL : nil,
+                    playMotion: model.player.isPlaying && scenePhase == .active
+                )
+            }.buttonStyle(.plain)
+            .accessibilityLabel(showsMotionArtwork ? L10n.string("ui.common.lyrics") : L10n.string("ui.desktop.player.song_artwork"))
+            .accessibilityAddTraits(.isButton)
+            .disabled(!canToggleArtwork)
+            .task(id: motionSongID) {
+                motionURL = nil
+                guard let id = motionSongID else { return }
+                let url = try? await model.api.motionArtworkURL(songID: id)
+                if !Task.isCancelled { motionURL = url }
+            }
             .frame(maxWidth: .infinity)
             .padding(.top, layout.artworkTopInset)
 
@@ -50,6 +71,12 @@ struct DesktopNowPlayingPlayerColumn: View {
 
             Spacer()
         }
+    }
+
+    private var motionSongID: Int? {
+        guard showsMotionArtwork, motionEnabled, !reduceMotion, let song = model.player.currentSong,
+              song.id > 0, song.musicSource == nil, !song.isPodcastProgram else { return nil }
+        return song.id
     }
 
     private func metadata(elementScale: CGFloat) -> some View {
@@ -112,7 +139,8 @@ struct DesktopNowPlayingPlayerColumn: View {
     }
 
     private func playerMenu(elementScale: CGFloat) -> some View {
-        Menu {
+        @Bindable var settings = model.settings
+        return Menu {
             if let song = model.player.currentSong {
                 Picker(
                     "ui.settings.lyrics.content.default_source",
@@ -126,6 +154,12 @@ struct DesktopNowPlayingPlayerColumn: View {
                     }
                 }
 
+                if model.lyrics.lyrics.contains(where: { $0.translation?.isEmpty == false }) {
+                    Toggle("ui.lyrics.show_translation", isOn: $settings.lyricsTranslationEnabled)
+                }
+                if model.lyrics.lyrics.contains(where: { $0.romanization?.isEmpty == false || !$0.romanizationSyllables.isEmpty }) {
+                    Toggle("ui.settings.lyrics.content.show_romanization", isOn: $settings.lyricsRomanizationEnabled)
+                }
                 Divider()
                 if song.id > 0, model.settings.isContentFeatureEnabled(.downloads) {
                     Button("ui.common.download", systemImage: "arrow.down.circle") {

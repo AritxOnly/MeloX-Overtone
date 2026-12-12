@@ -14,6 +14,7 @@ struct MusicSourceSettingsSection: View {
                 Text("ui.common.netease_cloud_music").tag(MusicSourceOrder.netease)
                 ForEach(library.enabled) { Text(verbatim: $0.manifest.name).tag($0.id) }
             }
+            .id("ui.sources.default")
             ForEach(library.packages) { package in
                 HStack {
                     Toggle(package.manifest.name, isOn: Binding(
@@ -23,8 +24,10 @@ struct MusicSourceSettingsSection: View {
                     Button("ui.sources.configure", systemImage: "info.circle") { editing = package }
                         .labelStyle(.iconOnly).buttonStyle(.borderless)
                 }
+                .id("plugin-" + package.id)
             }
             Button("ui.sources.import", systemImage: "square.and.arrow.down") { importing = true }
+                .id("ui.sources.import")
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [UTType(filenameExtension: "meisource") ?? .data]) { result in
             do { candidate = try MusicSourcePackage(url: result.get()) }

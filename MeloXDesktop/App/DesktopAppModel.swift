@@ -67,9 +67,6 @@ final class DesktopAppModel {
         screenAwakeCoordinator = ScreenAwakeCoordinator()
         home = DesktopHomeStore(api: api, settings: settings)
 
-        if !settings.hasCompletedOnboarding {
-            ui.sheet = .onboarding
-        }
     }
 
     func bootstrap() async {

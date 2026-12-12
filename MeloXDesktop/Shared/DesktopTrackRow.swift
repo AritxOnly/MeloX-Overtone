@@ -15,6 +15,7 @@ struct DesktopTrackRow: View {
     var onRemoveSong: ((Song) -> Void)?
     var onPlaySong: ((Song) async -> Void)?
     var isHighlighted = false
+    var shelf = false
 
     @State private var isHovered = false
     @State private var showsPlaylistCreation = false
@@ -24,76 +25,81 @@ struct DesktopTrackRow: View {
         model.player.currentSong?.id == song.id
     }
 
-    var body: some View {
-        HStack(spacing: 12) {
-            Button {
-                Task {
-                    await playSong()
-                }
-            } label: {
-                ZStack {
-                    if isHovered || isCurrent {
-                        Image(
-                            systemName: isCurrent && model.player.isPlaying
-                                ? "waveform"
-                                : "play.fill"
-                        )
-                        .foregroundStyle(isCurrent ? .red : .primary)
-                    } else {
-                        Text(displayNumber ?? L10n.integer(index + 1))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .font(.system(size: 12, weight: .semibold))
-                .frame(width: 24)
-                .animation(
-                    reduceMotion ? nil : .easeOut(duration: 0.14),
-                    value: isHovered
-                )
-            }
-            .buttonStyle(.plain)
-            .help(L10n.format("ui.common.play_named", song.name))
+    private var subtitle: String {
+        guard let source = song.musicSource,
+              let provider = MusicSourceLibrary.shared.packages.first(where: { $0.id == source.packageID }) else { return song.artistText }
+        return [song.artistText, provider.manifest.name].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
 
+    var body: some View {
+        HStack(spacing: 8) {
             if showsArtwork {
-                DesktopArtworkView(url: song.album?.artworkURL, cornerRadius: 6)
-                    .frame(width: 42, height: 42)
-                    .scaleEffect(isHovered ? 1.025 : 1)
+                Button { Task { await playSong() } } label: {
+                    DesktopArtworkView(url: song.album?.artworkURL, cornerRadius: 4)
+                        .frame(width: 40, height: 40)
+                        .overlay {
+                            if isHovered || isCurrent {
+                                Image(systemName: isCurrent && model.player.isPlaying ? "waveform" : "play.fill")
+                                    .symbolEffect(.variableColor.iterative, options: .repeating, isActive: isCurrent && model.player.isPlaying && !reduceMotion)
+                                    .foregroundStyle(.white).shadow(radius: 2)
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.format("ui.common.play_named", song.name))
+            } else {
+                Button { Task { await playSong() } } label: {
+                    Group {
+                        if isHovered || isCurrent {
+                            Image(systemName: isCurrent && model.player.isPlaying ? "waveform" : "play.fill")
+                                .symbolEffect(.variableColor.iterative, options: .repeating, isActive: isCurrent && model.player.isPlaying && !reduceMotion)
+                        } else {
+                            Text(displayNumber ?? L10n.integer(index + 1))
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(isCurrent ? model.settings.accent.color : .secondary)
+                    .frame(width: 22)
+                }
+                .buttonStyle(.plain)
+                .help(L10n.format("ui.common.play_named", song.name))
             }
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(song.name)
                     .font(.system(size: 13.5, weight: isCurrent ? .semibold : .regular))
-                    .foregroundStyle(isCurrent ? .red : .primary)
-                    .lineLimit(1)
-                Text(song.artistText)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .foregroundStyle(isCurrent ? model.settings.accent.color : .primary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                if showsArtwork {
+                    Text(showsAlbumColumn == true ? song.album?.name ?? subtitle : subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
             }
 
             Spacer(minLength: 12)
 
             if showsAlbumColumn ?? !showsArtwork {
-                Text(song.album?.name ?? "")
+                Text(showsArtwork ? song.artistText : song.album?.name ?? "")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .frame(maxWidth: 180, alignment: .leading)
             }
 
-            Text(song.durationText)
-                .font(.system(size: 12).monospacedDigit())
-                .foregroundStyle(.secondary)
-                .frame(width: 42, alignment: .trailing)
-
+            if !shelf {
+                Text(song.durationText)
+                    .font(.system(size: 12).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(width: 42, alignment: .trailing)
+            }
             songMenu
-                .opacity(isHovered || isCurrent ? 1 : 0.16)
+                .foregroundStyle(.secondary)
         }
         .padding(.horizontal, 12)
-        .frame(minHeight: showsArtwork ? 54 : 46)
+        .frame(minHeight: showsArtwork ? 52 : 44)
         .background(
             isHighlighted
-                ? Color.accentColor.opacity(0.16)
+                ? model.settings.accent.color.opacity(0.16)
                 : isHovered ? Color.primary.opacity(0.045) : .clear,
             in: .rect(cornerRadius: 8)
         )
@@ -145,8 +151,20 @@ struct DesktopTrackRow: View {
         .fixedSize()
     }
 
-    @ViewBuilder
     private var songMenuContent: some View {
+        DesktopSongActions(song: song, onRemoveSong: onRemoveSong,
+                           showsPlaylistCreation: $showsPlaylistCreation, playlistError: $playlistError)
+    }
+}
+
+struct DesktopSongActions: View {
+    @Environment(DesktopAppModel.self) private var model
+    let song: Song
+    var onRemoveSong: ((Song) -> Void)?
+    @Binding var showsPlaylistCreation: Bool
+    @Binding var playlistError: String?
+
+    var body: some View {
         Button("ui.player.play_next", systemImage: "text.line.first.and.arrowtriangle.forward") {
             Task { await model.player.playNext(song) }
         }
@@ -154,6 +172,10 @@ struct DesktopTrackRow: View {
             model.player.addToPlaybackQueue(song)
         }
 
+        if song.musicSource == nil && song.id > 0 { catalogActions }
+    }
+
+    @ViewBuilder private var catalogActions: some View {
         Menu("ui.playlists.add_to", systemImage: "text.badge.plus") {
             Button("ui.playlists.create.title", systemImage: "plus") { showsPlaylistCreation = true }
                 .disabled(!model.library.isLoggedIn)
@@ -190,8 +212,20 @@ struct DesktopTrackRow: View {
         ) {
             model.library.toggle(song: song)
         }
-        Button("ui.common.download", systemImage: "arrow.down.circle") {
-            model.downloads.start(song, quality: model.settings.quality)
+        if model.settings.isContentFeatureEnabled(.downloads) {
+            if model.downloads.isDownloading(songID: song.id) {
+                Button("ui.downloads.cancel", systemImage: "xmark.circle") {
+                    model.downloads.cancel(songID: song.id)
+                }
+            } else if model.downloads.contains(songID: song.id) {
+                Button("ui.downloads.delete", systemImage: "trash", role: .destructive) {
+                    model.downloads.remove(songID: song.id)
+                }
+            } else {
+                Button("ui.common.download", systemImage: "arrow.down.circle") {
+                    model.downloads.start(song, quality: model.settings.quality)
+                }
+            }
         }
 
         Divider()

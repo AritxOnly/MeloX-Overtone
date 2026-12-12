@@ -261,10 +261,10 @@ struct DesktopMiniPlayerWindow: View {
                 .frame(width: 42, height: 42)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(model.player.currentSong?.name ?? L10n.string("ui.desktop.player.not_playing"))
+                    PlayerMarquee(text: model.player.currentSong?.name ?? L10n.string("ui.desktop.player.not_playing"))
                         .font(.system(size: 16, weight: .semibold))
                         .lineLimit(1)
-                    Text(
+                    PlayerMarquee(text:
                         [
                             model.player.currentSong?.artistText,
                             model.player.currentSong?.album?.name,
@@ -481,10 +481,10 @@ struct DesktopMiniPlayerWindow: View {
     private var largeArtworkMetadata: some View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(model.player.currentSong?.name ?? L10n.string("ui.desktop.player.not_playing"))
+                PlayerMarquee(text: model.player.currentSong?.name ?? L10n.string("ui.desktop.player.not_playing"))
                     .font(.system(size: 17, weight: .bold))
                     .lineLimit(1)
-                Text(
+                PlayerMarquee(text:
                     [
                         model.player.currentSong?.artistText,
                         model.player.currentSong?.album?.name,
@@ -724,7 +724,7 @@ struct DesktopMiniPlayerWindow: View {
                 .foregroundStyle(isSelected ? .white : .primary)
                 .frame(width: 37, height: 36)
                 .background(
-                    isSelected ? Color.red : Color.clear,
+                    isSelected ? model.settings.accent.color : Color.clear,
                     in: .circle
                 )
                 .contentShape(.rect)

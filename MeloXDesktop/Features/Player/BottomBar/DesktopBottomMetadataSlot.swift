@@ -12,7 +12,6 @@ struct DesktopBottomMetadataSlot: View {
     let openNowPlaying: () -> Void
     @State private var isProgressExpanded = false
     @State private var isArtworkHovered = false
-    @GestureState private var isProgressPressed = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -24,17 +23,6 @@ struct DesktopBottomMetadataSlot: View {
         }
         .frame(height: DesktopBottomPlayerMetrics.outerHeight)
         .contentShape(.rect)
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 0)
-                .updating($isProgressPressed) { _, pressed, _ in
-                    guard isProgressExpanded else { return }
-                    pressed = true
-                }
-        )
-        .animation(
-            reduceMotion ? nil : DesktopPlayerMotion.progressPress,
-            value: isProgressPressed
-        )
         .onContinuousHover { phase in
             switch phase {
             case .active(let location):
@@ -58,11 +46,10 @@ struct DesktopBottomMetadataSlot: View {
                     artwork
 
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(song.name)
+                        PlayerMarquee(text: song.name)
                             .font(.system(size: 12.5, weight: .semibold))
                             .lineLimit(1)
-                        Text(
-                            L10n.joined(
+                        PlayerMarquee(text: L10n.joined(
                                 [song.artistText, song.album?.name ?? ""],
                                 separatorKey:
                                     "ui.common.title_detail_separator"
@@ -104,24 +91,12 @@ struct DesktopBottomMetadataSlot: View {
                 )
             }
 
-            DesktopBottomSeekBar(
-                isExpanded: isProgressExpanded,
-                isPressed: isProgressPressed
-            )
+            DesktopBottomSeekBar(isExpanded: isProgressExpanded)
             .frame(height: 14)
             .contentShape(.rect)
         }
         .padding(.bottom, 1)
-        .scaleEffect(
-            x: isProgressPressed
-                ? 1.022
-                : isProgressExpanded
-                    ? 1
-                    : DesktopBottomProgressMetrics
-                        .collapsedProgressHorizontalScale,
-            y: isProgressPressed ? 1.06 : 1,
-            anchor: .bottom
-        )
+
     }
 
     private var artwork: some View {

@@ -194,48 +194,38 @@ private struct PodcastPrimaryActions: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        GlassEffectContainer(spacing: 14) {
-            HStack(spacing: 14) {
-                Button(action: onPlay) {
-                    Label("ui.common.play", systemImage: "play.fill")
-                        .font(.title3.weight(.bold))
-                        .frame(minWidth: 116)
-                }
-                .buttonStyle(.glassProminent)
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
-                .tint(primaryActionBackground)
-                .foregroundStyle(primaryActionForeground)
-                .disabled(!canPlay)
-
-                Button(action: onToggleSubscription) {
-                    Group {
-                        if isSubscribing {
-                            ProgressView()
-                                .controlSize(.small)
-                        } else {
-                            Image(
-                                systemName:
-                                    isSubscribed
-                                    ? "checkmark"
-                                    : "plus"
-                            )
-                            .font(.title2.weight(.semibold))
-                        }
-                    }
-                    .frame(width: 30, height: 30)
-                }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .controlSize(.large)
-                .disabled(isSubscribing)
-                .accessibilityLabel(
-                    isSubscribed
-                        ? L10n.string("ui.common.unsubscribe")
-                        : L10n.string("ui.podcasts.subscribe")
-                )
+        HStack(spacing: 14) {
+            Button(action: onPlay) {
+                Label("ui.common.play", systemImage: "play.fill")
+                    .font(.title3.weight(.bold))
+                    .padding(.horizontal, 20)
+                    .frame(minWidth: 140, minHeight: 48)
+                    .foregroundStyle(canPlay ? primaryActionForeground : Color.secondary)
+                    .background(canPlay ? primaryActionBackground : Color(uiColor: .systemGray5), in: .capsule)
             }
+            .disabled(!canPlay)
+
+            Button(action: onToggleSubscription) {
+                Group {
+                    if isSubscribing {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Image(systemName: isSubscribed ? "checkmark" : "plus")
+                            .font(.title2.weight(.semibold))
+                    }
+                }
+                .frame(width: 48, height: 48)
+                .foregroundStyle(.primary)
+                .background(Color(uiColor: .systemGray5), in: .circle)
+            }
+            .disabled(isSubscribing)
+            .accessibilityLabel(
+                isSubscribed
+                    ? L10n.string("ui.common.unsubscribe")
+                    : L10n.string("ui.podcasts.subscribe")
+            )
         }
+        .buttonStyle(.plain)
     }
 
     private var primaryActionBackground: Color {

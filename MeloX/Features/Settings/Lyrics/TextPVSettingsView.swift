@@ -16,6 +16,7 @@ struct TextPVSettingsView: View {
                             .tag(style)
                     }
                 }
+                .id("ui.settings.text_pv.style")
                 .pickerStyle(.navigationLink)
             } header: {
                 Text("ui.settings.text_pv.template.section")
@@ -29,12 +30,14 @@ struct TextPVSettingsView: View {
                     value: $preferences.motionIntensity,
                     range: TextPVPreferences.motionIntensityRange
                 )
+                .id("ui.settings.text_pv.intensity")
 
                 valueSlider(
                     title: L10n.string("ui.settings.text_pv.speed"),
                     value: $preferences.animationSpeed,
                     range: TextPVPreferences.animationSpeedRange
                 )
+                .id("ui.settings.text_pv.speed")
             } header: {
                 Text("ui.settings.text_pv.playback.section")
             } footer: {
@@ -45,6 +48,7 @@ struct TextPVSettingsView: View {
                 Button("ui.settings.text_pv.reset", role: .destructive) {
                     showsResetConfirmation = true
                 }
+                .id("ui.settings.text_pv.reset")
             }
         }
         .navigationTitle("ui.settings.lyrics.style.text_pv")

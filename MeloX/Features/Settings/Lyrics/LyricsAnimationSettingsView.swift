@@ -17,6 +17,7 @@ struct LyricsAnimationSettingsView: View {
                         Text(refreshRate.title).tag(refreshRate)
                     }
                 }
+                .id("ui.settings.lyrics.animation.refresh_rate")
             } header: {
                 Text("ui.settings.lyrics.animation.section.performance")
             } footer: {
@@ -34,6 +35,7 @@ struct LyricsAnimationSettingsView: View {
                         valueText:
                             L10n.format("ui.common.milliseconds", Int((settings.lyricsFocusCascadeDelay * 1_000).rounded()))
                     )
+                    .id("ui.settings.lyrics.animation.base_cascade_delay")
 
                     valueSlider(
                         title: L10n.string("ui.settings.lyrics.animation.cascade_increment"),
@@ -45,6 +47,7 @@ struct LyricsAnimationSettingsView: View {
                         valueText:
                             L10n.format("ui.common.milliseconds_per_line", Int((settings.lyricsFocusCascadeDelayIncrease * 1_000).rounded()))
                     )
+                    .id("ui.settings.lyrics.animation.cascade_increment")
 
                     valueSlider(
                         title: L10n.string("ui.settings.lyrics.animation.following_delay"),
@@ -56,6 +59,7 @@ struct LyricsAnimationSettingsView: View {
                         valueText:
                             L10n.format("ui.common.milliseconds", Int((settings.lyricsFocusCascadeFollowingDelay * 1_000).rounded()))
                     )
+                    .id("ui.settings.lyrics.animation.following_delay")
 
                     valueSlider(
                         title: L10n.string("ui.settings.lyrics.animation.catch_up_ratio"),
@@ -67,6 +71,7 @@ struct LyricsAnimationSettingsView: View {
                         valueText:
                             L10n.percent(settings.lyricsFocusCascadeCatchUpRatio)
                     )
+                    .id("ui.settings.lyrics.animation.catch_up_ratio")
 
                     valueSlider(
                         title: L10n.string("ui.settings.lyrics.animation.chase_speed_gradient"),
@@ -80,6 +85,7 @@ struct LyricsAnimationSettingsView: View {
                         valueText:
                             L10n.percent(settings.lyricsFocusCascadeChaseSpeedGradient)
                     )
+                    .id("ui.settings.lyrics.animation.chase_speed_gradient")
 
                     valueSlider(
                         title: L10n.string("ui.settings.lyrics.animation.settle_duration"),
@@ -91,6 +97,7 @@ struct LyricsAnimationSettingsView: View {
                         valueText:
                             L10n.format("ui.common.seconds_two_decimals", settings.lyricsFocusCascadeDuration)
                     )
+                    .id("ui.settings.lyrics.animation.settle_duration")
 
                     valueSlider(
                         title: L10n.string("ui.settings.lyrics.animation.snap_threshold"),
@@ -100,6 +107,7 @@ struct LyricsAnimationSettingsView: View {
                         valueText:
                             L10n.format("ui.common.milliseconds", Int((settings.lyricsFocusSnapThreshold * 1_000).rounded()))
                     )
+                    .id("ui.settings.lyrics.animation.snap_threshold")
                 } header: {
                     Text("ui.settings.lyrics.animation.section.movement")
                 } footer: {
@@ -113,6 +121,7 @@ struct LyricsAnimationSettingsView: View {
                             $settings
                                 .lyricsFocusCascadeBounceEnabled
                     )
+                    .id("ui.settings.lyrics.animation.enable_movement_bounce")
 
                     if settings.lyricsFocusCascadeBounceEnabled {
                         valueSlider(
@@ -125,6 +134,7 @@ struct LyricsAnimationSettingsView: View {
                             valueText:
                                 L10n.percent(settings.lyricsFocusCascadeBounce)
                         )
+                        .id("ui.settings.lyrics.animation.maximum_bounce")
 
                         valueSlider(
                             title: L10n.string("ui.settings.lyrics.animation.bounce_gradient"),
@@ -138,6 +148,7 @@ struct LyricsAnimationSettingsView: View {
                             valueText:
                                 L10n.percent(settings.lyricsFocusCascadeBounceGradient)
                         )
+                        .id("ui.settings.lyrics.animation.bounce_gradient")
                     }
 
                     Toggle(
@@ -146,6 +157,7 @@ struct LyricsAnimationSettingsView: View {
                             $settings
                                 .lyricsFocusScaleBounceEnabled
                     )
+                    .id("ui.settings.lyrics.animation.enable_scale_bounce")
 
                     if settings.lyricsFocusScaleBounceEnabled {
                         valueSlider(
@@ -160,6 +172,7 @@ struct LyricsAnimationSettingsView: View {
                             valueText:
                                 L10n.format("ui.common.seconds_two_decimals", settings.lyricsFocusScaleBounceDuration)
                         )
+                        .id("ui.settings.lyrics.animation.scale_bounce_duration")
 
                         valueSlider(
                             title: L10n.string("ui.settings.lyrics.animation.scale_bounce_elasticity"),
@@ -171,6 +184,7 @@ struct LyricsAnimationSettingsView: View {
                             valueText:
                                 L10n.percent(settings.lyricsFocusScaleBounce)
                         )
+                        .id("ui.settings.lyrics.animation.scale_bounce_elasticity")
                     }
 
                     valueSlider(
@@ -183,6 +197,7 @@ struct LyricsAnimationSettingsView: View {
                         valueText:
                             L10n.format("ui.common.milliseconds", Int((settings.lyricsFocusColorLeadTime * 1_000).rounded()))
                     )
+                    .id("ui.settings.lyrics.animation.focus_color_lead")
                 } header: {
                     Text("ui.settings.lyrics.animation.section.bounce_focus")
                 } footer: {
@@ -194,18 +209,22 @@ struct LyricsAnimationSettingsView: View {
                         L10n.string("ui.settings.lyrics.animation.forward_line_delay"),
                         value: L10n.format("ui.common.milliseconds", 50)
                     )
+                    .id("ui.settings.lyrics.animation.forward_line_delay")
                     LabeledContent(
                         L10n.string("ui.settings.lyrics.animation.reverse_line_delay"),
                         value: L10n.format("ui.common.milliseconds", 25)
                     )
+                    .id("ui.settings.lyrics.animation.reverse_line_delay")
                     LabeledContent(
                         L10n.string("ui.settings.lyrics.animation.line_change_spring"),
                         value: "1 / 100 / 18"
                     )
+                    .id("ui.settings.lyrics.animation.line_change_spring")
                     LabeledContent(
                         L10n.string("ui.settings.lyrics.animation.precise_word_line"),
                         value: L10n.string("ui.settings.lyrics.animation.dynamic_line_interval")
                     )
+                    .id("ui.settings.lyrics.animation.precise_word_line")
                 } header: {
                     Text("ui.settings.lyrics.animation.section.apple_music_parameters")
                 } footer: {

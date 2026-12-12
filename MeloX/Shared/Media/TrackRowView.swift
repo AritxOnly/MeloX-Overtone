@@ -187,10 +187,8 @@ struct TrackRowView: View {
             }
         }
 
-        Button {
-            openMusicRoute(.song(song))
-        } label: {
-            Label("ui.song.credits.title", systemImage: "info.circle")
+        SongDetailMenuActions { section in
+            openMusicRoute(.song(song, section: section))
         }
 
         Button {

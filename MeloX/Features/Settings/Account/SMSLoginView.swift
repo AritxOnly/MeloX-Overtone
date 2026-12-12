@@ -20,6 +20,9 @@ struct SMSLoginView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(NeteaseAPI.self) private var api
     @Environment(AppSettings.self) private var settings
+    #if os(macOS)
+    @Environment(DesktopAppModel.self) private var model
+    #endif
     @State private var request: Request?
     @State private var message: String?
     @FocusState private var enteringCode: Bool
@@ -30,17 +33,23 @@ struct SMSLoginView: View {
                 HStack {
                     Text("+").foregroundStyle(.secondary)
                     TextField("ui.account.sms.country", text: $fields.country)
+                        #if os(iOS)
                         .keyboardType(.numberPad)
+                        #endif
                         .frame(width: 44)
                         .accessibilityLabel("ui.account.sms.country")
                     Divider()
                     TextField("ui.account.sms.phone", text: $fields.phone)
+                        #if os(iOS)
                         .keyboardType(.numberPad)
+                        #endif
                         .textContentType(.telephoneNumber)
                 }
                 HStack {
                     TextField("ui.account.sms.code", text: $fields.code)
+                        #if os(iOS)
                         .keyboardType(.numberPad)
+                        #endif
                         .textContentType(.oneTimeCode)
                         .focused($enteringCode)
                     TimelineView(.periodic(from: .now, by: 1)) { clock in
@@ -73,7 +82,9 @@ struct SMSLoginView: View {
                 Text("ui.account.sms.alternatives")
             }
         }
+        #if os(iOS)
         .scrollDismissesKeyboard(.interactively)
+        #endif
         .onChange(of: fields.phone) { fields.code = ""; message = nil }
         .onChange(of: fields.country) { fields.code = ""; message = nil }
         .task(id: request) {
@@ -91,6 +102,9 @@ struct SMSLoginView: View {
                     let header = try await api.signIn(phone: fields.phone, countryCode: fields.country, code: fields.code)
                     try Task.checkCancellation()
                     settings.cookie = header
+                    #if os(macOS)
+                    await model.accountCookieDidChange()
+                    #endif
                     dismiss()
                 }
             } catch {

@@ -13,10 +13,12 @@ struct DesktopSettingsView: View {
     var body: some View {
         VStack(spacing: 0) {
             TabView(selection: $selection) {
-                DesktopGeneralSettingsView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .tabItem { Label("ui.desktop.settings.tab.general", systemImage: "gearshape") }
-                    .tag(DesktopSettingsTab.general)
+                ScrollView {
+                    DesktopGeneralSettingsView()
+                        .frame(maxWidth: .infinity)
+                }
+                .tabItem { Label("ui.desktop.settings.tab.general", systemImage: "gearshape") }
+                .tag(DesktopSettingsTab.general)
                 DesktopContentFeatureSettingsView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .tabItem { Label("ui.desktop.settings.tab.features", systemImage: "switch.2") }
@@ -45,11 +47,10 @@ struct DesktopSettingsView: View {
                     openWindow(id: "about")
                 } label: {
                     Image(systemName: "questionmark")
-                        .font(.system(size: 15, weight: .semibold))
-                        .frame(width: 24, height: 24)
+                        .font(.body.weight(.semibold))
                 }
                 .buttonStyle(.bordered)
-                .clipShape(.circle)
+                .buttonBorderShape(.circle)
                 .help(L10n.string("ui.desktop.commands.about_melox"))
 
                 Button("ui.desktop.settings.restore_defaults_ellipsis", role: .destructive) {
@@ -63,9 +64,9 @@ struct DesktopSettingsView: View {
                     .keyboardShortcut(.cancelAction)
                 Button("ui.common.ok") { dismiss() }
                     .keyboardShortcut(.defaultAction)
-                    .tint(.red)
+                    .tint(model.settings.accent.color)
             }
-            .controlSize(.large)
+            .controlSize(.regular)
             .padding(.horizontal, 20)
             .frame(height: 58)
         }
@@ -149,6 +150,7 @@ private struct DesktopPlaybackAndLyricsSettingsView: View {
 }
 
 private struct DesktopGeneralSettingsView: View {
+    @AppStorage("motionArtworkEnabled") private var motionArtworkEnabled = true
     @Environment(DesktopAppModel.self) private var model
 
     var body: some View {
@@ -185,9 +187,37 @@ private struct DesktopGeneralSettingsView: View {
                 }
                 .pickerStyle(.segmented)
 
+                Picker("ui.settings.appearance.accent", selection: $settings.accent) {
+                    Text("ui.settings.appearance.classic").tag(AppAccent.classic)
+                    Text("ui.desktop.appearance.blue").tag(AppAccent.blue)
+                }
+
+                Picker("ui.settings.appearance.app_icon", selection: $settings.classicDockIcon) {
+                    Text("ui.settings.appearance.classic").tag(true)
+                    Text("ui.desktop.appearance.modern").tag(false)
+                }
+
+                Toggle("ui.desktop.appearance.motion", isOn: $motionArtworkEnabled)
+                Text("ui.desktop.appearance.dock_note").font(.caption).foregroundStyle(.secondary)
                 Toggle("ui.settings.content.show_play_count", isOn: $settings.showPlayCount)
             }
 
+            DisclosureGroup("ui.settings.home_layout.title") {
+                Section("ui.settings.home_layout.sections") {
+                    ForEach(settings.homeSectionOrder) { item in
+                        homeOrderRow(item.title, item: item, items: $settings.homeSectionOrder)
+                    }
+                }
+                Section("ui.settings.home_layout.quick_actions") {
+                    ForEach(settings.homeQuickActionOrder) { item in
+                        homeOrderRow(item.title, item: item, items: $settings.homeQuickActionOrder)
+                    }
+                }
+                Button("ui.settings.home_layout.reset") {
+                    settings.homeSectionOrder = HomeSection.defaultOrder
+                    settings.homeQuickActionOrder = DesktopHomeQuickAction.allCases
+                }
+            }
             Section("ui.desktop.settings.content") {
                 Picker("ui.settings.content.album_region", selection: $settings.musicArea) {
                     Text("ui.category.all").tag("ALL")
@@ -267,6 +297,24 @@ private struct DesktopGeneralSettingsView: View {
             }
         }
     }
+    private func homeOrderRow<Item: Equatable>(_ title: String, item: Item, items: Binding<[Item]>) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            if let index = items.wrappedValue.firstIndex(of: item) {
+                ForEach([-1, 1], id: \.self) { step in
+                    Button {
+                        items.wrappedValue.swapAt(index, index + step)
+                    } label: {
+                        Image(systemName: step < 0 ? "chevron.up" : "chevron.down")
+                    }
+                    .disabled(!items.wrappedValue.indices.contains(index + step))
+                    .accessibilityLabel(Text(step < 0 ? "ui.desktop.home.move_up" : "ui.desktop.home.move_down"))
+                }
+            }
+        }
+    }
+
 }
 
 private struct DesktopPlaybackSettingsView: View {
@@ -376,6 +424,20 @@ private struct DesktopPlaybackSettingsView: View {
                 }
             }
 
+            Section("ui.settings.bluetooth_devices.title") {
+                let active = model.playbackVolume.bluetoothOutput
+                if let active {
+                    bluetoothPicker(id: active.id, name: active.name)
+                } else {
+                    Text("ui.settings.bluetooth_devices.empty").foregroundStyle(.secondary)
+                }
+                ForEach(settings.bluetoothDeviceMappings.keys.filter { $0 != active?.id }.sorted(), id: \.self) { id in
+                    if let mapping = settings.bluetoothDeviceMappings[id] {
+                        bluetoothPicker(id: id, name: mapping.name)
+                    }
+                }
+                Text("ui.settings.bluetooth_devices.footer").font(.caption).foregroundStyle(.secondary)
+            }
             Section("ui.settings.equalizer.title") {
                 Toggle("ui.settings.equalizer.enabled", isOn: $equalizer.isEnabled)
                 Picker(
@@ -486,6 +548,18 @@ private struct DesktopPlaybackSettingsView: View {
             set: { model.player.selectPlaybackQuality($0) }
         )
     }
+    private func bluetoothPicker(id: String, name: String) -> some View {
+        Picker(name, selection: Binding<BluetoothDeviceType?>(
+            get: { model.settings.bluetoothDeviceMappings[id]?.type },
+            set: { type in
+                model.settings.bluetoothDeviceMappings[id] = type.map { BluetoothDeviceMapping(name: name, type: $0) }
+            }
+        )) {
+            Text("ui.settings.bluetooth_devices.automatic").tag(nil as BluetoothDeviceType?)
+            ForEach(BluetoothDeviceType.allCases) { type in Text(type.title).tag(Optional(type)) }
+        }
+    }
+
 }
 
 private struct DesktopFileSettingsView: View {
@@ -607,6 +681,7 @@ private struct DesktopAdvancedSettingsView: View {
             }
 
             Section("ui.desktop.settings.player_debug") {
+                PlaybackSyncDiagnosticsButton(api: model.api, settings: settings)
                 Toggle("ui.settings.developer.beatnet_panel", isOn: $settings.beatNetDebugEnabled)
                 Slider(
                     value: $settings.playerBackgroundBlur,

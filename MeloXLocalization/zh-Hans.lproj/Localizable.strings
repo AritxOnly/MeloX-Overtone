@@ -362,7 +362,7 @@
 "ui.settings.catalog.download.keyword" = "下载";
 "ui.settings.catalog.general.title" = "通用";
 "ui.settings.catalog.general.subtitle" = "主题、语言、搜索与剪贴板链接";
-"ui.settings.catalog.general.keywords" = "主题|外观|语言|搜索|剪贴板|缓存";
+"ui.settings.catalog.general.keywords" = "主题|外观|语言|搜索|剪贴板|缓存|音源";
 "ui.settings.catalog.about.section" = "关于与开发";
 "ui.settings.catalog.about.title" = "关于弦外";
 "ui.settings.catalog.about.subtitle" = "版本、更新、社区与开源许可";
@@ -370,7 +370,7 @@
 "ui.settings.catalog.developer.title" = "开发者选项";
 "ui.settings.catalog.developer.subtitle" = "BeatNet 分析与播放器调试工具";
 "ui.settings.catalog.developer.keywords" = "BeatNet|节拍|重拍|Onset|调试|Core ML|全曲分析";
-"ui.settings.catalog.account.keywords" = "音乐账号|登录|退出登录|Cookie|个人主页|用户 ID";
+"ui.settings.catalog.account.keywords" = "音乐账号|登录|退出登录|Cookie|用户 ID";
 "ui.settings.catalog.reset.keywords" = "恢复播放器默认设置|重置|还原|播放器|歌词|均衡器|自动混音";
 
 "ui.settings.general.theme.picker" = "主题";
@@ -398,6 +398,12 @@
 "ui.settings.account.loading" = "正在读取账号信息";
 "ui.settings.account.login" = "登录";
 "ui.account.login.method" = "登录方式";
+"ui.settings.login_method.sms" = "短信验证码登录";
+"ui.settings.login_method.sms.keywords" = "手机号|手机号码|获取验证码|短信登录";
+"ui.settings.login_method.qr" = "二维码登录";
+"ui.settings.login_method.qr.keywords" = "扫码|扫一扫|QR";
+"ui.settings.login_method.web" = "网页登录";
+"ui.settings.login_method.web.keywords" = "浏览器登录|Web";
 "ui.account.login.sms" = "验证码";
 "ui.account.login.qr" = "二维码";
 "ui.account.login.web" = "网页";
@@ -523,7 +529,10 @@
 "ui.settings.live_activity.expanded.section" = "展开与锁定屏幕";
 "ui.settings.live_activity.title" = "实时活动歌词";
 
-"ui.about.tagline" = "为音乐与歌词而作";
+"ui.about.alternate_name" = "Overtone";
+"ui.about.tagline" = "原生体验，带到你身边";
+"ui.about.upstream_author" = "上游作者";
+"ui.about.overtone_website" = "弦外官网";
 "ui.about.app_info.section" = "应用信息";
 "ui.about.version" = "版本";
 "ui.about.build" = "构建版本";
@@ -2330,6 +2339,7 @@
 "ui.custom_lyrics.remove" = "移除歌词源";
 "ui.common.pause" = "暂停";
 "ui.song.credits.title" = "制作团队";
+"ui.song.credits.empty" = "暂无制作人员资料";
 "ui.song.credits.view_lyrics" = "查看歌词";
 "ui.song.credits.section.performing_artists" = "出演艺人";
 "ui.song.credits.section.composition_lyrics" = "作曲和作词";
@@ -2347,3 +2357,48 @@
 "ui.artist.singles_and_eps" = "单曲与 EP";
 "ui.artist.albums_count" = "%ld 张专辑";
 "ui.artist.songs_count" = "%ld 首歌曲";
+
+"ui.desktop.appearance.blue" = "蓝色";
+
+"ui.desktop.appearance.modern" = "新版";
+
+"ui.desktop.appearance.guest" = "游客";
+
+"ui.desktop.appearance.motion" = "动态封面";
+
+"ui.desktop.appearance.dock_note" = "图标更改会应用到程序坞。";
+"ui.desktop.home.move_up" = "上移";
+"ui.desktop.home.move_down" = "下移";
+"ui.desktop.login.qr_instructions" = "用手机上的网易云音乐扫描二维码，然后在手机上确认登录。";
+"ui.desktop.player.output_unavailable" = "Mac 的音频输出设备未响应。请在系统声音设置中检查输出设备，然后重试。";
+
+"ui.desktop.sidebar.library" = "资料库";
+"ui.desktop.sidebar.playlists" = "播放列表";
+"ui.desktop.column.title" = "标题";
+"ui.desktop.search.top_results" = "最佳结果";
+"ui.desktop.search.catalog" = "音乐目录";
+"ui.desktop.library.select_artist" = "选择艺人";
+
+"ui.sync.title" = "听歌时长同步诊断";
+"ui.sync.instructions" = "开始前先暂停播放，观察期间只在本设备使用此网易云账号听歌。正常播放几首网易云歌曲，播完或切歌后回来刷新。观察记录保存在本机，重启后可继续。";
+"ui.sync.since" = "开始时间";
+"ui.sync.begin" = "开始观察并读取网易云时长";
+"ui.sync.refresh" = "刷新网易云时长";
+"ui.sync.local" = "本机上报";
+"ui.sync.starts" = "开始播放（已接收 / 已提交）";
+"ui.sync.durations" = "播放时长（已接收 / 已提交）";
+"ui.sync.seconds" = "已接收的上报秒数";
+"ui.sync.failures" = "失败或跳过";
+"ui.sync.unresolved" = "尚无结果（含退出时中断）";
+"ui.sync.remote" = "网易云听歌足迹 · 服务端原始值";
+"ui.sync.baseline" = "开始时";
+"ui.sync.latest" = "最近一次成功读取";
+"ui.sync.checked" = "读取时间";
+"ui.sync.delta" = "相对开始时的变化";
+"ui.sync.read_error" = "读取网易云时长失败：%@";
+"ui.sync.interpretation" = "上报秒数来自播放器提交的进度。足迹统计覆盖整个账号，更新可能延迟，原始值的单位未经确认。若上报已接收但足迹未增加，可稍后再刷新。缺少开始值时，可对照网易云官方 App，或清除本次观察后重新开始。";
+"ui.sync.unavailable" = "未取得";
+"ui.sync.clear" = "结束并清除本次观察";
+"ui.sync.account_changed" = "上报前登录账号已变更";
+"ui.sync.at_read" = "读取时本机已接收的上报秒数";
+"ui.sync.no_growth" = "截至本次读取，网易云已接收时长上报，账号足迹暂未增长。";

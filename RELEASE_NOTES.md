@@ -4,15 +4,15 @@
 
 ### 简体中文
 
-- 搜索时，歌曲、艺人和专辑等结果会在返回后显示。将其他音源设为首选时，也能同时看到网易云的歌曲。
-- 各音源的歌曲使用相同的结果行，显示封面和播放状态。第三方歌曲保留来源标记。
-- 从歌曲页打开评论时，弹层从歌曲头图开始显示，首次打开时内容也能正确对齐。
+- 在「设置 → 开发者选项」新增听歌时长同步诊断，可在正常听歌后对照本机上报和网易云听歌足迹的变化。
+- 设置搜索回到系统底部工具栏，可在滚动列表时搜索具体选项。
+- 关于页更新了标语、维护者和上游作者署名，并提供弦外官网入口。
 
 ### English
 
-- Songs, artists, albums, and other search results appear as they arrive. Choosing another music source as your default also includes songs from NetEase.
-- Songs from every source now use the same search row with artwork and playback status. Third-party songs also show their source.
-- Opening comments from a song shows the song header at the top, with the content aligned on first presentation.
+- Open Listening Time Sync Diagnostics in Developer Options to compare playback submissions with changes in your NetEase listening footprint.
+- Search nested settings from the system bottom toolbar while browsing the list.
+- About now features a new tagline, maintainer and upstream author credits, and the Overtone website.
 
 ## macOS
 

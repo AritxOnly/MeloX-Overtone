@@ -146,8 +146,8 @@ struct ContentView: View {
                     }
                 }
                 .presentationDetents([.large])
-                .presentationDragIndicator(.hidden)
-                .presentationCornerRadius(32)
+                .presentationDragIndicator(destination == .settings ? .visible : .hidden)
+                .presentationCornerRadius(destination == .settings ? nil : 32)
             }
             .task {
                 await player.restore()

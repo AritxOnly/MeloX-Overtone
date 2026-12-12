@@ -18,14 +18,23 @@ struct SongCommentRow: View {
         if canDelete {
             row.contentShape(.rect)
                 .contextMenu {
-                    Button("ui.comments.copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = comment.content }
+                    Button("ui.comments.copy", systemImage: "doc.on.doc") { copyComment() }
                     Button("ui.comments.delete", systemImage: "trash", role: .destructive) { onDelete(comment) }
                 }
         } else {
             row.contextMenu {
-                Button("ui.comments.copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = comment.content }
+                Button("ui.comments.copy", systemImage: "doc.on.doc") { copyComment() }
             }
         }
+    }
+
+    private func copyComment() {
+        #if os(macOS)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(comment.content, forType: .string)
+        #else
+        UIPasteboard.general.string = comment.content
+        #endif
     }
 
     private var row: some View {
@@ -69,8 +78,14 @@ struct SongCommentRow: View {
     }
 
     @ScaledMetric(relativeTo: .callout) private var faceSize: CGFloat = 18
+    #if os(macOS)
+    private typealias FaceImage = NSImage
+    private static let atlas = NSImage(named: "NetEaseCommentFaces")?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+    #else
+    private typealias FaceImage = UIImage
     private static let atlas = UIImage(named: "NetEaseCommentFaces")?.cgImage
-    private static let tiles = NSCache<NSString, UIImage>()
+    #endif
+    private static let tiles = NSCache<NSString, FaceImage>()
 
     private var replyButton: some View {
         Button(action: onReply) {
@@ -91,17 +106,25 @@ struct SongCommentRow: View {
             guard let tile = CommentEmoticons.tiles[String(match.1)],
                   let atlas = Self.atlas else { continue }
             let key = "\(tile)-\(faceSize)" as NSString
-            let image: UIImage
+            let image: FaceImage
             if let cached = Self.tiles.object(forKey: key) {
                 image = cached
             } else {
                 let rect = CGRect(x: tile % 8 * 60, y: tile / 8 * 60, width: 60, height: 60)
                 guard let crop = atlas.cropping(to: rect) else { continue }
+                #if os(macOS)
+                image = NSImage(cgImage: crop, size: CGSize(width: faceSize, height: faceSize))
+                #else
                 image = UIImage(cgImage: crop, scale: 60 / faceSize, orientation: .up)
+                #endif
                 Self.tiles.setObject(image, forKey: key)
             }
             let prefix = String(text[start..<match.range.lowerBound])
+            #if os(macOS)
+            result = Text("\(result)\(Text(verbatim: prefix))\(Image(nsImage: image))")
+            #else
             result = Text("\(result)\(Text(verbatim: prefix))\(Image(uiImage: image))")
+            #endif
             start = match.range.upperBound
         }
         return Text("\(result)\(Text(verbatim: String(text[start...])))")
@@ -165,7 +188,11 @@ struct SongCommentRow: View {
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    #if os(macOS)
+                    .background(.quaternary)
+                    #else
                     .background(Color(uiColor: .secondarySystemFill))
+                    #endif
             }
         }
         .frame(width: size, height: size)

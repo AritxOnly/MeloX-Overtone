@@ -50,6 +50,8 @@ enum APIError: LocalizedError {
 @MainActor
 @Observable
 final class NeteaseAPI {
+    let playbackObservation = PlaybackSyncObservation()
+
     @ObservationIgnored
     private let settings: AppSettings
 
@@ -242,6 +244,20 @@ final class NeteaseAPI {
         try validate(responseCode: response.code, message: response.message)
     }
 
+    func motionArtworkURL(songID: Int) async throws -> URL? {
+        struct Response: Decodable {
+            struct Cover: Decodable { let videoPlayUrl: String? }
+            let data: Cover?
+        }
+        let response: Response = try await client.eapi(
+            "/api/songplay/dynamic-cover", data: ["songId": songID], authenticated: true
+        )
+        guard let value = response.data?.videoPlayUrl,
+              let url = securePlaybackURL(from: value), url.scheme == "https", url.host != nil
+        else { return nil }
+        return url
+    }
+
     func songDetails(ids: [Int]) async throws -> [Song] {
         guard !ids.isEmpty else { return [] }
         let songs = ids.map { ["id": $0] }
@@ -357,28 +373,27 @@ final class NeteaseAPI {
 
     func songComments(
         id: Int,
-        offset: Int = 0,
-        limit: Int = 20,
-        beforeTime: Int64 = 0
+        sort: SongCommentSort,
+        cursor: String,
+        page: Int,
+        limit: Int = 20
     ) async throws -> SongCommentsResponse {
-        let path = "/api/v1/resource/comments/R_SO_4_\(id)"
-        let data: [String: Any] = [
-            "rid": id,
-            "limit": limit,
-            "offset": offset,
-            "beforeTime": beforeTime,
-        ]
-        let response: SongCommentsResponse
-        do {
-            // @neteaseapireborn/api 对该路由使用 weapi。
-            response = try await client.weapi(path, data: data)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch APIError.emptyResponse {
-            // CFNetwork 请求部分网易云 weapi 路由时会得到 HTTP 200 空包；
-            // 保留完全相同的原始路由和参数，仅切换到其支持的 eapi 传输。
-            response = try await client.eapi(path, data: data)
-        }
+        try await resourceComments(threadID: "R_SO_4_\(id)", sort: sort, cursor: cursor, page: page, limit: limit)
+    }
+
+    func resourceComments(threadID: String, sort: SongCommentSort, cursor: String, page: Int,
+                          limit: Int = 20) async throws -> SongCommentsResponse {
+        let response: SongCommentsResponse = try await client.eapi(
+            "/api/v2/resource/comments",
+            data: [
+                "threadId": threadID,
+                "sortType": sort.rawValue,
+                "cursor": cursor,
+                "pageNo": page,
+                "pageSize": limit,
+                "showInner": false,
+            ]
+        )
         try validate(responseCode: response.code)
         return response
     }
@@ -387,19 +402,25 @@ final class NeteaseAPI {
         songID: Int,
         parentCommentID: Int64,
         time: Int64 = -1,
-        limit: Int = 20
+        limit: Int = 10
     ) async throws -> SongCommentFloorResponse {
+        try await resourceCommentReplies(threadID: "R_SO_4_\(songID)", parentCommentID: parentCommentID,
+                                         time: time, limit: limit)
+    }
+
+    func resourceCommentReplies(threadID: String, parentCommentID: Int64, time: Int64,
+                                limit: Int = 20) async throws -> SongCommentFloorResponse {
         let path = "/api/resource/comment/floor/get"
         let data: [String: Any] = [
             "parentCommentId": parentCommentID,
-            "threadId": "R_SO_4_\(songID)",
+            "threadId": threadID,
             "time": time,
             "limit": limit,
         ]
         let response: SongCommentFloorResponse
         do {
             // @neteaseapireborn/api/module/comment_floor.js 使用同一路由和 weapi 参数。
-            response = try await client.weapi(path, data: data)
+            response = try await client.weapi(path, data: data, retryEmptyResponse: false)
         } catch is CancellationError {
             throw CancellationError()
         } catch APIError.emptyResponse {

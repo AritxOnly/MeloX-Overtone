@@ -68,9 +68,14 @@ struct SongCommentsView: View {
                 songHero.id(ScrollAnchor.header)
                 commentList
             }
+            #if os(macOS)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            #else
             .containerRelativeFrame(.horizontal)
+            #endif
         }
         .contentMargins(.top, 0, for: .scrollContent)
+        #if os(iOS)
         .scrollDismissesKeyboard(.interactively)
         .scrollEdgeEffectStyle(.soft, for: .top)
         .scrollEdgeEffectHidden(!hasScrolled, for: .top)
@@ -80,6 +85,9 @@ struct SongCommentsView: View {
             hasScrolled = scrolled
         }
         .background(Color(uiColor: .systemGray6))
+        #else
+        .background(Color(nsColor: .windowBackgroundColor))
+        #endif
         .task(id: sort) {
             generation = UUID()
             displayedSort = sort
@@ -403,11 +411,19 @@ private struct SongCommentComposer: View {
         .onChange(of: replyTarget) { _, target in
             if target != nil { isFocused = true }
         }
+        #if os(macOS)
+        .background(.regularMaterial, in: .rect(cornerRadius: 16))
+        #else
         .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 24))
+        #endif
         .padding(.horizontal, 32)
         .padding(.vertical, 6)
         .sheet(isPresented: $showsLogin) {
+            #if os(macOS)
+            DesktopLoginView()
+            #else
             NavigationStack { NeteaseLoginView() }
+            #endif
         }
         .alert("ui.comments.send_failed", isPresented: Binding(
             get: { sendError != nil },
@@ -483,6 +499,7 @@ private struct SongCommentComposer: View {
     }
 }
 
+#if os(iOS)
 struct SongCommentsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openMusicRoute) private var openMusicRoute
@@ -529,3 +546,4 @@ struct SongCommentsSheet: View {
         }
     }
 }
+#endif

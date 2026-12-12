@@ -13,10 +13,17 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
     private(set) var itemID: UUID?
     private(set) var error: Error?
     private(set) var channelCount: AVAudioChannelCount = 2
+    private static let outputQueue = DispatchQueue(label: "Overtone.audio.output-creation", qos: .userInitiated)
+    private var outputWork: DispatchWorkItem?
+    private var outputTimeout: Task<Void, Never>?
+    private var outputContinuation: CheckedContinuation<AudioStreaming.AudioPlayer?, Never>?
     private var player: AudioStreaming.AudioPlayer?
     private var loadContinuation: CheckedContinuation<Bool, Never>?
     private var source: PlaybackSource?
     private var finishedPosition: TimeInterval?
+    private var outputFormat: AVAudioFormat?
+    private var queuedEntry: (id: AudioEntryId, context: PreparedAutoMixContext)?
+    var onQueuedTrackStarted: ((PreparedAutoMixContext) -> Void)?
     private var currentEntryID: AudioEntryId?
     private var initialSeek: TimeInterval?
     private var isSeeking = false
@@ -76,12 +83,20 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         transition(to: .loading)
         let format = await AudioPlaybackFormat.load(from: source.url)
         guard itemID == id, !Task.isCancelled else { return false }
-        let player = AudioStreaming.AudioPlayer(
-            configuration: AudioPlayerConfiguration(
-                bufferSizeInSeconds: max(source.preferredForwardBufferDuration, 8),
-                secondsRequiredToStartPlaying: 0.3, gracePeriodAfterSeekInSeconds: 0.1),
-            outputFormat: format)
+        let bufferDuration = max(source.preferredForwardBufferDuration, 8)
+        let prepared = await createOutput(format: format, bufferDuration: bufferDuration, id: id)
+        guard itemID == id, !Task.isCancelled else { return false }
+        guard let player = prepared else {
+            let issue = AudioPlaybackError.outputUnavailable
+            error = issue
+            isSeeking = false
+            wantsPlayback = false
+            transition(to: .paused)
+            onFailure?(issue)
+            return false
+        }
         self.player = player
+        outputFormat = format
         channelCount = format?.channelCount ?? 2
         player.volume = 0
         player.delegate = self
@@ -96,6 +111,44 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
             loadContinuation = continuation
             player.play(url: source.url, headers: source.headers)
         }
+    }
+
+    // HAL opens the system output synchronously. A stalled driver must not block
+    // the main window or allow an older request to start a replacement track.
+    private func createOutput(format: AVAudioFormat?, bufferDuration: TimeInterval, id: UUID) async -> AudioStreaming.AudioPlayer? {
+        await withCheckedContinuation { continuation in
+            outputContinuation = continuation
+            let work = DispatchWorkItem { [weak self] in
+                let player = AudioStreaming.AudioPlayer(
+                    configuration: AudioPlayerConfiguration(
+                        bufferSizeInSeconds: bufferDuration,
+                        secondsRequiredToStartPlaying: 0.3,
+                        gracePeriodAfterSeekInSeconds: 0.1
+                    ),
+                    outputFormat: format
+                )
+                Task { @MainActor [weak self] in
+                    guard let self, self.itemID == id else { return }
+                    self.finishOutputRequest(player)
+                }
+            }
+            outputWork = work
+            Self.outputQueue.async(execute: work)
+            outputTimeout = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(15)) } catch { return }
+                guard let self, self.itemID == id else { return }
+                self.finishOutputRequest(nil)
+            }
+        }
+    }
+
+    private func finishOutputRequest(_ player: AudioStreaming.AudioPlayer?) {
+        outputWork?.cancel()
+        outputWork = nil
+        outputTimeout?.cancel()
+        outputTimeout = nil
+        outputContinuation?.resume(returning: player)
+        outputContinuation = nil
     }
 
     func play() {
@@ -132,6 +185,35 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         player.resume()
     }
 
+    func enqueue(_ context: PreparedAutoMixContext) async {
+        guard context.source.headers.isEmpty, let player, let itemID else { return }
+        // The render graph keeps its output format across a queued boundary.
+        // Rebuild normally when the successor needs a different channel layout
+        // or a higher output sample rate.
+        let nextFormat = await AudioPlaybackFormat.load(from: context.source.url)
+        guard !Task.isCancelled, self.itemID == itemID, queuedEntry == nil,
+              let nextFormat, nextFormat.channelCount == channelCount,
+              // AVAsset can report stereo with either an implicit or an explicit layout.
+              channelCount <= 2 || nextFormat.channelLayout == outputFormat?.channelLayout,
+              nextFormat.sampleRate <= (outputFormat?.sampleRate ?? 44_100),
+              player.state != .stopped, player.state != .error else { return }
+        queuedEntry = (player.enqueue(url: context.source.url), context)
+    }
+
+    func cancelQueuedEntry() {
+        guard let queuedEntry, let player, let source else { return }
+        self.queuedEntry = nil
+        guard !player.removeUpcoming(queuedEntry.id) else { return }
+        // The ring buffer already contains the successor. Rebuild from the
+        // outgoing position so an edited queue cannot play stale samples.
+        initialSeek = player.progress
+        currentEntryID = nil
+        isSeeking = true
+        player.volume = 0
+        transition(to: .loading)
+        player.play(url: source.url, headers: source.headers)
+    }
+
     func setEqualizerConfiguration(_ configuration: AudioEqualizerConfiguration) {
         equalizer.update(configuration: configuration)
     }
@@ -144,6 +226,9 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
     }
 
     func clear() {
+        finishOutputRequest(nil)
+        queuedEntry = nil
+        outputFormat = nil
         itemID = nil
         itemIdentifier = nil
         source = nil
@@ -171,6 +256,16 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
 
     func audioPlayerDidStartPlaying(player: AudioStreaming.AudioPlayer, with entryId: AudioEntryId) {
         guard player === self.player else { return }
+        if let queuedEntry, queuedEntry.id == entryId {
+            self.queuedEntry = nil
+            currentEntryID = entryId
+            itemIdentifier = queuedEntry.context.incomingSong.id
+            source = queuedEntry.context.source
+            finishedPosition = nil
+            onQueuedTrackStarted?(queuedEntry.context)
+            return
+        }
+        guard entryId.id == source?.url.absoluteString else { return }
         currentEntryID = entryId
         guard let target = initialSeek else { return }
         initialSeek = nil
@@ -203,6 +298,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
     func audioPlayerDidFinishPlaying(player: AudioStreaming.AudioPlayer, entryId: AudioEntryId,
                                      stopReason: AudioPlayerStopReason, progress: Double, duration: Double) {
         guard player === self.player, currentEntryID == entryId, stopReason == .eof else { return }
+        guard queuedEntry == nil else { return }
         finishedPosition = progress
         isSeeking = false
         wantsPlayback = false
@@ -213,6 +309,10 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
     }
     func audioPlayerUnexpectedError(player: AudioStreaming.AudioPlayer, error: AudioPlayerError) {
         guard player === self.player else { return }
+        if let queuedEntry, player.readingEntryID == queuedEntry.id {
+            cancelQueuedEntry()
+            return
+        }
         self.error = error
         isSeeking = false
         wantsPlayback = false

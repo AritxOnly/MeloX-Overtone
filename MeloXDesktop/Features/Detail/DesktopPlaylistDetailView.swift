@@ -19,6 +19,7 @@ struct DesktopPlaylistDetailView: View {
     @State private var loadMoreTracksError: String?
     @State private var isPreparingPlayback = false
     @State private var playbackErrorMessage: String?
+    @State private var query = ""
     @State private var trackLocator = DesktopCollectionTrackLocator()
     @State private var songToLocate: Int?
     @State private var locateErrorMessage: String?
@@ -29,85 +30,97 @@ struct DesktopPlaylistDetailView: View {
         Group {
             if let playlist {
                 ScrollViewReader { proxy in
-                    ScrollView {
-                        // Keep one lazy container for the track rows so appending
-                        // a page does not remeasure nested lazy stacks.
-                        VStack(alignment: .leading, spacing: 34) {
-                            DesktopCollectionHeader(
-                                artworkURL: playlist.artworkURL,
-                                kind: playlist.isOfficialToplist
-                                    ? L10n.string("ui.category.toplists")
-                                    : L10n.string("ui.common.playlist"),
-                                title: playlist.name,
-                                subtitle: playlist.creator?.nickname,
-                                metadata: metadata(for: playlist),
-                                description: playlist.playlistDescription,
-                                songs: songs,
-                                sourceID: playlist.id,
-                                isFavorite: model.library.contains(playlist: playlist),
-                                favoriteAction: {
-                                    model.library.toggle(playlist: playlist)
-                                },
-                                shareURL: URL(
-                                    string: "https://music.163.com/#/playlist?id=\(playlist.id)"
-                                ),
-                                onPlayAll: { shuffled in
-                                    await playAll(shuffled: shuffled)
-                                }
-                            )
+                    List {
+                        DesktopCollectionHeader(
+                            artworkURL: playlist.artworkURL,
+                            kind: playlist.isOfficialToplist
+                                ? L10n.string("ui.category.toplists")
+                                : L10n.string("ui.common.playlist"),
+                            title: playlist.name,
+                            subtitle: playlist.creator?.nickname,
+                            metadata: metadata(for: playlist),
+                            description: playlist.playlistDescription,
+                            songs: songs,
+                            sourceID: playlist.id,
+                            isFavorite: model.library.contains(playlist: playlist),
+                            favoriteAction: {
+                                model.library.toggle(playlist: playlist)
+                            },
+                            shareURL: URL(
+                                string: "https://music.163.com/#/playlist?id=\(playlist.id)"
+                            ),
+                            downloadAll: downloadPlaylist,
+                            collectionTrackIDs: playlist.trackIDs.isEmpty ? nil : playlist.trackIDs.map(\.id),
+                            onPlayAll: { shuffled in
+                                await playAll(shuffled: shuffled)
+                            },
+                            toolsInToolbar: true
+                        )
+                        .listRowInsets(EdgeInsets(top: 0, leading: 40, bottom: 22, trailing: 36))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
 
-                            Divider()
-                            DesktopCollectionTrackList(
-                                songs: songs,
-                                sourceID: playlist.id,
-                                showsArtwork: true,
-                                footer: hasMoreTracks ? {
-                                    AnyView(
-                                        DesktopCollectionPaginationFooter(
-                                            isLoading: isLoadingMoreTracks,
-                                            failureMessage: loadMoreTracksError,
-                                            loadToken: songToLocate == nil
-                                                ? loadedTrackOffset
-                                                : nil
-                                        ) {
-                                            await loadMoreTracks()
-                                        }
-                                    )
-                                } : nil,
-                                onRemoveSong: model.library.canDelete(playlist)
-                                    && !isLoadingMoreTracks && songToLocate == nil
-                                    ? { pendingRemoval = $0 }
-                                    : nil,
-                                onPlaySong: { song in
-                                    await playAll(shuffled: false, startingAt: song)
-                                },
-                                highlightedSongID: trackLocator.highlightedSongID
-                            )
+                        let filtered = filterMusicCollectionTracks(songs, query: query)
+                        if filtered.isEmpty && !query.isEmpty {
+                            ContentUnavailableView.search(text: query)
                         }
-                        .padding(.horizontal, 42)
-                        .padding(.vertical, 34)
+                        HStack(spacing: 8) {
+                            Text("ui.common.songs").frame(maxWidth: .infinity, alignment: .leading)
+                            Text("ui.common.artist").frame(maxWidth: 180, alignment: .leading)
+                            Text("ui.common.duration").frame(width: 42, alignment: .trailing)
+                            Spacer().frame(width: 28)
+                        }
+                        .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 46, bottom: 6, trailing: 42))
+                        .listRowBackground(Color.clear)
+                        DesktopCollectionTrackList(
+                            songs: filtered,
+                            sourceID: playlist.id,
+                            showsArtwork: true,
+                            footer: hasMoreTracks ? {
+                                AnyView(
+                                    DesktopCollectionPaginationFooter(
+                                        isLoading: isLoadingMoreTracks,
+                                        failureMessage: loadMoreTracksError,
+                                        loadToken: songToLocate == nil
+                                            ? loadedTrackOffset
+                                            : nil
+                                    ) {
+                                        await loadMoreTracks()
+                                    }
+                                )
+                            } : nil,
+                            onRemoveSong: model.library.canDelete(playlist)
+                                && !isLoadingMoreTracks && songToLocate == nil
+                                ? { pendingRemoval = $0 }
+                                : nil,
+                            onPlaySong: { song in
+                                await playAll(shuffled: false, startingAt: song)
+                            },
+                            highlightedSongID: trackLocator.highlightedSongID
+                        )
+                        .listRowInsets(EdgeInsets(top: 0, leading: 32, bottom: 0, trailing: 32))
+                        .listRowBackground(Color.clear)
                     }
-                    .contentMargins(.bottom, 48, for: .scrollContent)
-                    .overlay(alignment: .bottomTrailing) {
-                        let title = L10n.string(
-                            songToLocate == nil
-                                ? "ui.collection.locate_playing"
-                                : "ui.collection.locating_playing"
-                        )
-                        Button(title, systemImage: "scope") {
-                            songToLocate = currentSongID
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
+                    .modifier(DesktopCollectionSurface(artworkURL: playlist.artworkURL))
+                    .toolbar {
+                        ToolbarItemGroup {
+                            DesktopCollectionTools(shareURL: URL(string: "https://music.163.com/#/playlist?id=\(playlist.id)"), songs: songs, collectionTrackIDs: playlist.trackIDs.isEmpty ? nil : playlist.trackIDs.map(\.id), downloadAll: downloadPlaylist)
+                            if currentSongID != nil {
+                                let title = L10n.string("ui.collection.locate_playing")
+                                Button(title, systemImage: "scope") {
+                                    songToLocate = currentSongID
+                                }
+                                .labelStyle(.iconOnly)
+                                .disabled(
+                                    currentSongID == nil || isLoading
+                                        || isLoadingMoreTracks || songToLocate != nil
+                                )
+                                .help(title)
+                            }
                         }
-                        .labelStyle(.iconOnly)
-                        .font(.title3)
-                        .controlSize(.large)
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.circle)
-                        .disabled(
-                            currentSongID == nil || isLoading
-                                || isLoadingMoreTracks || songToLocate != nil
-                        )
-                        .help(title)
-                        .padding(24)
                     }
                     .task(id: songToLocate) {
                         if let songToLocate {
@@ -155,7 +168,7 @@ struct DesktopPlaylistDetailView: View {
         } message: {
             Text(removalError ?? "")
         }
-        .navigationTitle(playlist?.name ?? L10n.string("ui.common.playlist"))
+        .navigationTitle("")
         .toolbar {
             if let playlist, model.library.canDelete(playlist), playlist.trackCount > 1 {
                 Button("ui.playlists.order.tracks", systemImage: "arrow.up.arrow.down") { showsOrder = true }
@@ -171,6 +184,10 @@ struct DesktopPlaylistDetailView: View {
                 loadMoreTracksError = nil
             }
         }
+        .task(id: query.isEmpty ? nil : loadedTrackOffset) {
+            if !query.isEmpty, hasMoreTracks, loadMoreTracksError == nil { await loadMoreTracks() }
+        }
+        .searchable(text: $query, placement: .toolbar, prompt: "ui.playlists.search_prompt")
         .task(id: playlistID) { await load() }
         .animation(
             reduceMotion ? nil : .smooth(duration: 0.30),
@@ -203,6 +220,14 @@ struct DesktopPlaylistDetailView: View {
         }
     }
 
+    private func downloadPlaylist() async {
+        guard let playlist else { return }
+        do {
+            let full = try await model.api.songDetailsCollection(ids: playlist.trackIDs.map(\.id), prefetched: songs)
+            model.downloads.start(playlist.trackIDs.isEmpty ? songs : full, quality: model.settings.quality)
+        } catch { playbackErrorMessage = error.localizedDescription }
+    }
+
     private func metadata(for playlist: Playlist) -> String {
         var parts = [L10n.format("ui.common.song_count", playlist.trackCount)]
         if model.settings.showPlayCount {
@@ -222,8 +247,10 @@ struct DesktopPlaylistDetailView: View {
     }
 
     private var currentSongID: Int? {
-        guard let id = model.player.currentSong?.id,
-              songs.contains(where: { $0.id == id })
+        guard let current = model.player.currentSong,
+              !filterMusicCollectionTracks([current], query: query).isEmpty else { return nil }
+        let id = current.id
+        guard songs.contains(where: { $0.id == id })
                 || playlist?.trackIDs.contains(where: { $0.id == id }) == true else {
             return nil
         }
@@ -373,6 +400,7 @@ struct DesktopPlaylistDetailView: View {
             }
             try Task.checkCancellation()
             guard playlist?.id == currentPlaylist.id else { return }
+            model.library.recordCollectionPlayback(.playlist(currentPlaylist))
             // Row playback must use the same complete collection as Play All.
             // `songs` contains only the pages loaded for display (initially 100).
             if let song {

@@ -20,6 +20,7 @@ struct ReleaseNotesView: View {
     }
 
     var body: some View {
+        let visibleEntries = Self.visibleEntries(in: releaseNotes)
         Form {
             Section {
                 VStack(spacing: 10) {
@@ -43,6 +44,7 @@ struct ReleaseNotesView: View {
                 if !visibleEntries.isEmpty {
                     ForEach(visibleEntries.indices, id: \.self) { index in
                         Text(visibleEntries[index])
+                            .id("release-note-" + String(index))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 } else {
@@ -81,6 +83,7 @@ struct ReleaseNotesView: View {
                         }
                     }
                 }
+                .id("ui.release_notes.reset.action")
                 .disabled(
                     isResettingSettings || hasResetPlayerSettings
                 )
@@ -121,7 +124,7 @@ struct ReleaseNotesView: View {
             ?? AppVersion.displayName(for: currentVersion)
     }
 
-    private var visibleEntries: [String] {
+    static func visibleEntries(in releaseNotes: AppReleaseNotes?) -> [String] {
         let entries = releaseNotes?.entries ?? []
         guard !AppFeatureAvailability.downloads else { return entries }
         let downloadTerms = L10n.values("ui.release_notes.download_terms")

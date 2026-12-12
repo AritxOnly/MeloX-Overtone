@@ -16,6 +16,7 @@ struct DownloadsView: View {
                     "ui.downloads.automatic_cache",
                     isOn: $settings.automaticallyCachesFrequentlyPlayedSongs
                 )
+                .id("ui.downloads.automatic_cache")
 
                 if settings.automaticallyCachesFrequentlyPlayedSongs {
                     Picker(
@@ -26,12 +27,14 @@ struct DownloadsView: View {
                             Text(L10n.format("ui.common.times", count)).tag(count)
                         }
                     }
+                    .id("ui.downloads.trigger_count")
 
                     Picker("ui.downloads.automatic_cache_quality", selection: $settings.automaticCacheQuality) {
                         ForEach(MusicQuality.allCases) { quality in
                             Text(quality.title).tag(quality)
                         }
                     }
+                    .id("ui.downloads.automatic_cache_quality")
                 }
             } header: {
                 Text("ui.downloads.section.automatic_cache")

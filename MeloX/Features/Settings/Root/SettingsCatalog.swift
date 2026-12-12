@@ -1,8 +1,6 @@
 import Foundation
 
 enum SettingsRoute: Hashable {
-    case recognition
-    case privateMessages
     case playback
     case bluetoothDeviceMappings
     case playerAppearance
@@ -32,17 +30,34 @@ struct SettingsCatalogItem {
     let subtitle: String
     let systemImage: String
     let keywords: [String]
-
-    func matches(_ query: String) -> Bool {
-        SettingsCatalog.matches(
-            query,
-            values: [title, subtitle] + keywords
-        )
-    }
 }
 
 enum SettingsCatalog {
     static var sections: [SettingsCatalogSection] { [
+        SettingsCatalogSection(
+            title: L10n.string("ui.settings.catalog.interface.section"),
+            items: [
+                SettingsCatalogItem(
+                    route: .general,
+                    title: L10n.string("ui.settings.catalog.general.title"),
+                    subtitle: L10n.string("ui.settings.catalog.general.subtitle"),
+                    systemImage: "gearshape",
+                    keywords: L10n.keywords("ui.settings.catalog.general.keywords") + [
+                        L10n.string("ui.settings.appearance.accent"),
+                        L10n.string("ui.settings.appearance.app_icon"),
+                        L10n.string("ui.sources.title"),
+                        L10n.string("ui.sources.default"),
+                    ]
+                ),
+                SettingsCatalogItem(
+                    route: .homeLayout,
+                    title: L10n.string("ui.settings.home_layout.title"),
+                    subtitle: L10n.string("ui.settings.home_layout.subtitle"),
+                    systemImage: "list.bullet.indent",
+                    keywords: L10n.keywords("ui.settings.home_layout.keywords")
+                ),
+            ]
+        ),
         SettingsCatalogSection(
             title: L10n.string("ui.settings.catalog.player.section"),
             items: [
@@ -68,17 +83,24 @@ enum SettingsCatalog {
                     keywords: L10n.keywords("ui.settings.catalog.player_appearance.keywords")
                 ),
                 SettingsCatalogItem(
+                    route: .contentFeatures,
+                    title: L10n.string("ui.settings.background_mix.title"),
+                    subtitle: L10n.string("ui.settings.background_mix.always.subtitle"),
+                    systemImage: "switch.2",
+                    keywords: L10n.keywords("ui.settings.background_mix.keywords")
+                ),
+            ]
+        ),
+        SettingsCatalogSection(
+            title: L10n.string("ui.common.lyrics"),
+            items: [
+                SettingsCatalogItem(
                     route: .lyrics,
                     title: L10n.string("ui.settings.catalog.lyrics.title"),
                     subtitle: L10n.string("ui.settings.catalog.lyrics.subtitle"),
                     systemImage: "quote.bubble",
                     keywords: L10n.keywords("ui.settings.catalog.lyrics.keywords")
                 ),
-            ]
-        ),
-        SettingsCatalogSection(
-            title: L10n.string("ui.settings.catalog.system_lyrics.section"),
-            items: [
                 SettingsCatalogItem(
                     route: .systemPlayback,
                     title: L10n.string("ui.settings.catalog.system_lyrics.title"),
@@ -106,25 +128,11 @@ enum SettingsCatalog {
             title: L10n.string("ui.settings.catalog.content_storage.section"),
             items: [
                 SettingsCatalogItem(
-                    route: .contentFeatures,
-                    title: L10n.string("ui.settings.background_mix.title"),
-                    subtitle: L10n.string("ui.settings.background_mix.always.subtitle"),
-                    systemImage: "switch.2",
-                    keywords: L10n.keywords("ui.settings.background_mix.keywords")
-                ),
-                SettingsCatalogItem(
                     route: .content,
                     title: L10n.string("ui.settings.catalog.content.title"),
                     subtitle: L10n.string("ui.settings.catalog.content.subtitle"),
                     systemImage: "rectangle.stack",
                     keywords: L10n.keywords("ui.settings.catalog.content.keywords")
-                ),
-                SettingsCatalogItem(
-                    route: .homeLayout,
-                    title: L10n.string("ui.settings.home_layout.title"),
-                    subtitle: L10n.string("ui.settings.home_layout.subtitle"),
-                    systemImage: "list.bullet.indent",
-                    keywords: L10n.keywords("ui.settings.home_layout.keywords")
                 ),
                 SettingsCatalogItem(
                     route: .storage,
@@ -138,18 +146,6 @@ enum SettingsCatalog {
                         AppFeatureAvailability.downloads
                             ? L10n.keywords("ui.settings.catalog.storage.keywords.downloads")
                             : L10n.keywords("ui.settings.catalog.storage.keywords")
-                ),
-            ]
-        ),
-        SettingsCatalogSection(
-            title: L10n.string("ui.settings.catalog.interface.section"),
-            items: [
-                SettingsCatalogItem(
-                    route: .general,
-                    title: L10n.string("ui.settings.catalog.general.title"),
-                    subtitle: L10n.string("ui.settings.catalog.general.subtitle"),
-                    systemImage: "gearshape",
-                    keywords: L10n.keywords("ui.settings.catalog.general.keywords")
                 ),
             ]
         ),
@@ -173,31 +169,6 @@ enum SettingsCatalog {
             ]
         ),
     ] }
-
-    static func filteredSections(
-        matching query: String
-    ) -> [SettingsCatalogSection] {
-        let normalizedQuery = normalized(query)
-        guard !normalizedQuery.isEmpty else { return sections }
-
-        return sections.compactMap { section in
-            let items = section.items.filter {
-                $0.matches(normalizedQuery)
-            }
-            guard !items.isEmpty else { return nil }
-            return SettingsCatalogSection(
-                title: section.title,
-                items: items
-            )
-        }
-    }
-
-    static func matchesAccount(_ query: String) -> Bool {
-        matches(
-            query,
-            values: L10n.keywords("ui.settings.catalog.account.keywords")
-        )
-    }
 
     static func matchesReset(_ query: String) -> Bool {
         matches(

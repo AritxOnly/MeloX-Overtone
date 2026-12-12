@@ -11,6 +11,7 @@ struct SkylineLyricsSettingsView: View {
         Form {
             Section {
                 Toggle("ui.settings.skyline.keep_screen_awake", isOn: $preferences.keepsScreenAwake)
+                    .id("ui.settings.skyline.keep_screen_awake")
             } footer: {
                 Text("ui.settings.skyline.keep_screen_awake.footer")
             }
@@ -23,6 +24,7 @@ struct SkylineLyricsSettingsView: View {
                     step: 1,
                     valueText: pointValue(preferences.currentLyricFontSize)
                 )
+                .id("ui.settings.skyline.current_font_size")
 
                 valueSlider(
                     title: L10n.string("ui.settings.skyline.maximum_word_scale"),
@@ -31,6 +33,7 @@ struct SkylineLyricsSettingsView: View {
                     step: 0.01,
                     valueText: scaleValue(preferences.currentLyricMaximumScale)
                 )
+                .id("ui.settings.skyline.maximum_word_scale")
 
                 valueSlider(
                     title: L10n.string("ui.settings.skyline.center_width"),
@@ -39,6 +42,7 @@ struct SkylineLyricsSettingsView: View {
                     step: 0.02,
                     valueText: percentValue(preferences.currentLyricsWidth)
                 )
+                .id("ui.settings.skyline.center_width")
             } header: {
                 Text("ui.settings.skyline.section.current_lyric")
             } footer: {
@@ -53,6 +57,7 @@ struct SkylineLyricsSettingsView: View {
                     step: 1,
                     valueText: pointValue(preferences.nextLyricFontSize)
                 )
+                .id("ui.settings.skyline.next_font_size")
 
                 valueSlider(
                     title: L10n.string("ui.settings.skyline.next_brightness"),
@@ -61,6 +66,7 @@ struct SkylineLyricsSettingsView: View {
                     step: 0.05,
                     valueText: percentValue(preferences.nextLyricOpacity)
                 )
+                .id("ui.settings.skyline.next_brightness")
 
                 valueSlider(
                     title: L10n.string("ui.settings.skyline.center_spacing"),
@@ -69,6 +75,7 @@ struct SkylineLyricsSettingsView: View {
                     step: 1,
                     valueText: pointValue(preferences.currentLyricsSpacing)
                 )
+                .id("ui.settings.skyline.center_spacing")
             } header: {
                 Text("ui.settings.skyline.section.next_lyric")
             } footer: {
@@ -83,6 +90,7 @@ struct SkylineLyricsSettingsView: View {
                     step: 1,
                     valueText: pointValue(preferences.ambientFontSize)
                 )
+                .id("ui.settings.skyline.ambient_font_size")
 
                 Picker(
                     "ui.settings.skyline.maximum_characters_per_group",
@@ -93,6 +101,7 @@ struct SkylineLyricsSettingsView: View {
                     Text(L10n.format("ui.common.characters", 3)).tag(3)
                     Text(L10n.format("ui.common.characters", 4)).tag(4)
                 }
+                .id("ui.settings.skyline.maximum_characters_per_group")
 
                 Stepper(
                     value: $preferences.ambientMaximumVisibleTexts,
@@ -103,6 +112,7 @@ struct SkylineLyricsSettingsView: View {
                         value: L10n.format("ui.common.groups", preferences.ambientMaximumVisibleTexts)
                     )
                 }
+                .id("ui.settings.skyline.visible_text_limit")
 
                 valueSlider(
                     title: L10n.string("ui.settings.skyline.ambient_brightness"),
@@ -111,6 +121,7 @@ struct SkylineLyricsSettingsView: View {
                     step: 0.1,
                     valueText: scaleValue(preferences.ambientOpacity)
                 )
+                .id("ui.settings.skyline.ambient_brightness")
 
                 valueSlider(
                     title: L10n.string("ui.settings.skyline.ambient_blur"),
@@ -119,6 +130,7 @@ struct SkylineLyricsSettingsView: View {
                     step: 0.1,
                     valueText: scaleValue(preferences.ambientBlur)
                 )
+                .id("ui.settings.skyline.ambient_blur")
             } header: {
                 Text("ui.settings.skyline.section.ambient_lyrics")
             } footer: {
@@ -136,6 +148,7 @@ struct SkylineLyricsSettingsView: View {
                             .number.locale(L10n.locale)
                         ) + "°"
                 )
+                .id("ui.settings.skyline.maximum_tilt")
 
                 valueSlider(
                     title: L10n.string("ui.settings.skyline.drift_amount"),
@@ -144,6 +157,7 @@ struct SkylineLyricsSettingsView: View {
                     step: 0.1,
                     valueText: scaleValue(preferences.ambientDrift)
                 )
+                .id("ui.settings.skyline.drift_amount")
             } header: {
                 Text("ui.settings.skyline.section.ambient_motion")
             } footer: {
@@ -154,6 +168,7 @@ struct SkylineLyricsSettingsView: View {
                 Button("ui.settings.skyline.reset", role: .destructive) {
                     showsResetConfirmation = true
                 }
+                .id("ui.settings.skyline.reset")
             }
         }
         .navigationTitle("ui.settings.skyline.title")

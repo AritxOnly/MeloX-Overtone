@@ -202,7 +202,7 @@ struct DesktopSongRecognitionView: View {
                                 Image(systemName: model.library.contains(song: result.song) ? "heart.fill" : "heart")
                             }
                             .buttonStyle(.borderless)
-                            .foregroundStyle(model.library.contains(song: result.song) ? .red : .secondary)
+                            .foregroundStyle(model.library.contains(song: result.song) ? model.settings.accent.color : .secondary)
                             Image(systemName: "play.fill")
                                 .foregroundStyle(.red)
                         }
