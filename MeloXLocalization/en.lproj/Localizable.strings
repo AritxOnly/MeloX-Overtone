@@ -370,7 +370,7 @@
 "ui.settings.catalog.developer.title" = "Developer Options";
 "ui.settings.catalog.developer.subtitle" = "BeatNet analysis and player debugging tools";
 "ui.settings.catalog.developer.keywords" = "BeatNet|beat|downbeat|Onset|debug|Core ML|full-track analysis";
-"ui.settings.catalog.account.keywords" = "music account|sign in|sign out|Cookie|profile|user ID";
+"ui.settings.catalog.account.keywords" = "music account|sign in|sign out|Cookie|user ID";
 "ui.settings.catalog.reset.keywords" = "restore default player settings|reset|restore|player|lyrics|equalizer|AutoMix";
 
 "ui.settings.general.theme.picker" = "Theme";
@@ -414,6 +414,12 @@
 "ui.settings.account.loading" = "Loading Account Information";
 "ui.settings.account.login" = "Sign In";
 "ui.account.login.method" = "Sign-In Method";
+"ui.settings.login_method.sms" = "Sign In with an SMS Code";
+"ui.settings.login_method.sms.keywords" = "text message|phone number|verification code";
+"ui.settings.login_method.qr" = "Sign In with a QR Code";
+"ui.settings.login_method.qr.keywords" = "scan|barcode";
+"ui.settings.login_method.web" = "Sign In on the Web";
+"ui.settings.login_method.web.keywords" = "browser login|web login";
 "ui.account.login.sms" = "Text Code";
 "ui.account.login.qr" = "QR Code";
 "ui.account.login.web" = "Web";
@@ -539,7 +545,10 @@
 "ui.settings.live_activity.expanded.section" = "Expanded & Lock Screen";
 "ui.settings.live_activity.title" = "Live Activity Lyrics";
 
-"ui.about.tagline" = "Music and synchronized lyrics";
+"ui.about.alternate_name" = "弦外";
+"ui.about.tagline" = "The native experience, brought to you";
+"ui.about.upstream_author" = "Upstream Author";
+"ui.about.overtone_website" = "Overtone Website";
 "ui.about.app_info.section" = "App Information";
 "ui.about.version" = "Version";
 "ui.about.build" = "Build";
@@ -2368,6 +2377,7 @@
 "ui.custom_lyrics.remove" = "Remove Lyrics Source";
 "ui.common.pause" = "Pause";
 "ui.song.credits.title" = "Credits";
+"ui.song.credits.empty" = "No credits available";
 "ui.song.credits.view_lyrics" = "View Lyrics";
 "ui.song.credits.section.performing_artists" = "Performing Artists";
 "ui.song.credits.section.composition_lyrics" = "Composition & Lyrics";
@@ -2385,3 +2395,58 @@
 "ui.artist.singles_and_eps" = "Singles & EPs";
 "ui.artist.albums_count" = "%ld Albums";
 "ui.artist.songs_count" = "%ld Songs";
+
+"ui.desktop.appearance.blue" = "Blue";
+
+"ui.desktop.appearance.modern" = "Modern";
+
+"ui.desktop.appearance.guest" = "Guest";
+
+"ui.desktop.appearance.motion" = "Animated Artwork";
+
+"ui.desktop.appearance.dock_note" = "Icon changes apply to the Dock.";
+"ui.desktop.home.move_up" = "Move up";
+"ui.desktop.home.move_down" = "Move down";
+"ui.desktop.login.qr_instructions" = "Scan this code in the NetEase Cloud Music app, then confirm sign-in on your phone.";
+"ui.desktop.player.output_unavailable" = "The Mac’s audio output did not respond. Check the output device in Sound settings and try again.";
+
+"ui.desktop.sidebar.library" = "Library";
+"ui.desktop.sidebar.playlists" = "Playlists";
+"ui.desktop.column.title" = "Title";
+"ui.desktop.search.top_results" = "Top Results";
+"ui.desktop.search.catalog" = "Music Catalog";
+"ui.desktop.library.select_artist" = "Select an Artist";
+
+"ui.sync.title" = "Listening Time Sync Diagnostics";
+"ui.sync.instructions" = "Pause playback before starting. During the observation, listen on this device only with this NetEase account. Play several NetEase songs, then refresh after they finish or you skip. The observation is saved on this device across restarts.";
+"ui.sync.since" = "Started";
+"ui.sync.begin" = "Start Observation and Read Total";
+"ui.sync.refresh" = "Refresh NetEase Total";
+"ui.sync.local" = "Local Submissions";
+"ui.sync.starts" = "Starts (accepted / queued)";
+"ui.sync.durations" = "Durations (accepted / queued)";
+"ui.sync.seconds" = "Reported seconds accepted";
+"ui.sync.failures" = "Failed or skipped";
+"ui.sync.unresolved" = "Unconfirmed (including interruptions)";
+"ui.sync.remote" = "NetEase Listening Footprint · Raw Values";
+"ui.sync.baseline" = "Initial total";
+"ui.sync.latest" = "Latest successful total";
+"ui.sync.checked" = "Last successful read";
+"ui.sync.delta" = "Change since start";
+"ui.sync.read_error" = "Could not read the NetEase total: %@";
+"ui.sync.interpretation" = "Reported seconds come from the playback position submitted by the player. The footprint covers the entire account and may update later. Its raw unit is unverified. If submissions were accepted but the total is unchanged, refresh later. If the initial total is unavailable, compare with the official app or clear this observation and start again.";
+"ui.sync.unavailable" = "Unavailable";
+"ui.sync.clear" = "End and Clear Observation";
+"ui.sync.account_changed" = "Login changed before submission";
+"ui.sync.at_read" = "Reported seconds accepted by this read";
+"ui.sync.no_growth" = "At this reading, duration submissions had been accepted and the account total had not increased.";
+"ui.desktop.artist.search_prompt" = "Search This Artist";
+"ui.desktop.artist.search_albums" = "Search This Artist’s Albums";
+"ui.desktop.artist.search_songs" = "Search This Artist’s Songs";
+"ui.desktop.artist.search_loading" = "Searching all releases…";
+"ui.desktop.collection.search_empty" = "No results match your search.";
+"ui.desktop.artist.all_albums" = "All Albums";
+"ui.desktop.artist.all_songs" = "All Songs";
+"ui.desktop.artist.catalog_empty" = "No releases available";
+"ui.settings.lyrics.appearance.melisma.description" = "MelismaKit is a third-party, open-source lyrics rendering library developed independently of MeloX.";
+"ui.settings.lyrics.appearance.melisma" = "MelismaKit";

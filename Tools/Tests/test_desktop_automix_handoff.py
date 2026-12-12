@@ -46,6 +46,10 @@ enum AudioPlaybackSessionConfigurator { static func activate() throws {} }
 }
 @MainActor final class AudioPlaybackDeck {
     static var instances: [AudioPlaybackDeck] = []
+    var queuedContext: PreparedAutoMixContext?
+    var onQueuedTrackStarted: ((PreparedAutoMixContext) -> Void)?
+    func enqueue(_ context: PreparedAutoMixContext) async { queuedContext = context }
+    func cancelQueuedEntry() { queuedContext = nil }
     var onStateChanged: (() -> Void)?
     var onSeekCompleted: (() -> Void)?
     var onEnded: (() -> Void)?
@@ -105,7 +109,7 @@ struct PreparedAutoMixContext {
     var onPlaybackHandoff: ((PreparedAutoMixContext) -> Void)?
     var onTransitionCompleted: ((PreparedAutoMixContext) -> Void)?
     init(engine: AudioPlaybackEngine) { self.engine = engine; bindEngine() }
-    func handlePreparationFailure(incomingSongID: Int) {}
+    func handlePreparationFailure(incomingSongID: Int, error: Error) {}
     // COORDINATOR_BIND
 }
 @MainActor final class Fixture {

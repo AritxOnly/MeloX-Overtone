@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SearchView: View {
+    @Environment(\.musicUsesSidebar) private var usesTabletNavigation
     let focusRequestToken: Int
     @FocusState private var focused: Bool
     @Environment(PlayerStore.self) private var player
@@ -35,6 +36,15 @@ struct SearchView: View {
                     .visibleDetailNavigationBar()
             } else {
                 VStack(spacing: 0) {
+                    if presented && submitted == nil {
+                        Picker("ui.navigation.search", selection: $inLibrary) {
+                            Text("ui.search.music_catalog").tag(false)
+                            Text("ui.search.personal_library").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        .padding(.horizontal)
+                        .padding(.vertical, 6)
+                    }
                     if presented || !keywords.isEmpty || submitted != nil {
                         if keywords.isEmpty {
                             recentList
@@ -64,12 +74,6 @@ struct SearchView: View {
             query = value
         }), isPresented: $presented, placement: placement, prompt: "ui.search.prompt")
         .searchFocused($focused)
-        .searchScopes($inLibrary, activation: .onSearchPresentation) {
-            if submitted == nil {
-                Text("ui.search.music_catalog").tag(false)
-                Text("ui.search.personal_library").tag(true)
-            }
-        }
         .onSubmit(of: .search) { submit(keywords) }
         .onChange(of: focused) { _, editing in
             if editing { submitted = nil }
@@ -105,6 +109,7 @@ struct SearchView: View {
     }
 
     private var placement: SearchFieldPlacement {
+        if usesTabletNavigation { return .navigationBarDrawer(displayMode: .always) }
         if #available(iOS 27, *) { return .toolbarPrincipal }
         return .navigationBarDrawer(displayMode: .always)
     }
@@ -221,19 +226,16 @@ struct SearchView: View {
             }
             .buttonStyle(.plain)
         case .song(let song):
-            if let ref = song.musicSource {
-                MusicSourceSongRow(song: song, reference: ref) {
-                    remember(item)
-                    Task { await player.play(song, in: queue) }
-                }
-            } else {
-                TrackRowView(song: song, showsArtwork: true,
-                             subtitleOverride: L10n.string("ui.common.song") + " · " + song.artistText) {
-                    remember(item)
-                    Task { await player.play(song, in: queue) }
-                }
-                .songSwipeActions(song)
+            let provider = song.musicSource.flatMap { ref in
+                MusicSourceLibrary.shared.packages.first { $0.id == ref.packageID }?.manifest.name ?? ref.providerID
             }
+            let subtitle = [L10n.string("ui.common.song"), song.artistText, provider]
+                .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+            TrackRowView(song: song, showsArtwork: true, subtitleOverride: subtitle) {
+                remember(item)
+                Task { await player.play(song, in: queue) }
+            }
+            .songSwipeActions(song)
         case .artist(let artist):
             mediaRow(item, route: .artist(artist.id), artwork: artist.artworkURL,
                      type: "ui.common.artist", circular: true)

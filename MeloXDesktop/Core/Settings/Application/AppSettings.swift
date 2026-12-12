@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Observation
 
@@ -448,6 +449,20 @@ final class AppSettings {
 
     private(set) var appLanguage: AppLanguage
 
+    var accent: AppAccent {
+        didSet { defaults.set(accent.rawValue, forKey: "appAccent") }
+    }
+    var classicDockIcon: Bool {
+        didSet {
+            defaults.set(classicDockIcon, forKey: "classicDockIcon")
+            applyDockIcon()
+        }
+    }
+
+    func applyDockIcon() {
+        NSApp.applicationIconImage = classicDockIcon ? NSImage(named: "ClassicDockIcon") : nil
+    }
+
     var appearance: AppAppearance {
         didSet {
             defaults.set(
@@ -699,6 +714,24 @@ final class AppSettings {
         normalizeNavigationSelections()
     }
 
+    var bluetoothDeviceMappings: [String: BluetoothDeviceMapping] {
+        didSet { defaults.set(try? JSONEncoder().encode(bluetoothDeviceMappings), forKey: "bluetoothDeviceMappings") }
+    }
+
+    var homeSectionOrder: [HomeSection] {
+        didSet { defaults.set(homeSectionOrder.map(\.id), forKey: "homeSectionOrder") }
+    }
+
+    var homeQuickActionOrder: [DesktopHomeQuickAction] {
+        didSet { defaults.set(homeQuickActionOrder.map(\.rawValue), forKey: "homeQuickActionOrder") }
+    }
+
+    private static func homeOrder<Item>(_ stored: [String]?, items: [Item], key: KeyPath<Item, String>) -> [Item] {
+        var remaining = Dictionary(uniqueKeysWithValues: items.map { ($0[keyPath: key], $0) })
+        let restored = (stored ?? []).compactMap { remaining.removeValue(forKey: $0) }
+        return restored + items.filter { remaining[$0[keyPath: key]] != nil }
+    }
+
     var musicArea: String {
         didSet { defaults.set(musicArea, forKey: Key.area) }
     }
@@ -763,6 +796,10 @@ final class AppSettings {
 
     var shrinksPausedArtwork: Bool {
         didSet { defaults.set(shrinksPausedArtwork, forKey: Key.shrinksPausedArtwork) }
+    }
+
+    var usesMelismaRenderer: Bool {
+        didSet { defaults.set(usesMelismaRenderer, forKey: "lyrics.useMelisma") }
     }
 
     var lyricsStyle: LyricsStyle {
@@ -1402,6 +1439,13 @@ final class AppSettings {
         lyricsLiveActivityScrollPause = defaults.object(
             forKey: Key.lyricsLiveActivityScrollPause
         ) as? Double ?? Self.defaultLyricsLiveActivityScrollPause
+        bluetoothDeviceMappings = defaults.data(forKey: "bluetoothDeviceMappings").flatMap {
+            try? JSONDecoder().decode([String: BluetoothDeviceMapping].self, from: $0)
+        } ?? [:]
+        homeSectionOrder = Self.homeOrder(defaults.stringArray(forKey: "homeSectionOrder"), items: HomeSection.defaultOrder, key: \.id)
+        homeQuickActionOrder = Self.homeOrder(defaults.stringArray(forKey: "homeQuickActionOrder"), items: DesktopHomeQuickAction.allCases, key: \.rawValue)
+        accent = defaults.string(forKey: "appAccent").flatMap(AppAccent.init(rawValue:)) ?? .classic
+        classicDockIcon = defaults.bool(forKey: "classicDockIcon")
         appearance = AppAppearance(
             rawValue: defaults.string(forKey: Key.appearance) ?? ""
         ) ?? .system
@@ -1498,6 +1542,7 @@ final class AppSettings {
             Self.playerBackgroundSaturationRange.upperBound
         )
         shrinksPausedArtwork = defaults.object(forKey: Key.shrinksPausedArtwork) as? Bool ?? true
+        usesMelismaRenderer = defaults.bool(forKey: "lyrics.useMelisma")
         let storedLyricsStyle = defaults.string(forKey: Key.lyricsStyle) ?? ""
         switch storedLyricsStyle {
         case "spotlight":
@@ -2097,6 +2142,7 @@ final class AppSettings {
         playerBackgroundBlur = Self.defaultPlayerBackgroundBlur
         playerBackgroundSaturation = Self.defaultPlayerBackgroundSaturation
         shrinksPausedArtwork = true
+        usesMelismaRenderer = false
         lyricsStyle = .appleMusic
         lyricsInterludeCountdownEnabled =
             Self.defaultLyricsInterludeCountdownEnabled

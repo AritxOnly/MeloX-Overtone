@@ -146,8 +146,8 @@ struct ContentView: View {
                     }
                 }
                 .presentationDetents([.large])
-                .presentationDragIndicator(.hidden)
-                .presentationCornerRadius(32)
+                .presentationDragIndicator(destination == .settings ? .visible : .hidden)
+                .presentationCornerRadius(destination == .settings ? nil : 32)
             }
             .task {
                 await player.restore()
@@ -373,7 +373,7 @@ struct ContentView: View {
         let visibleTabs = usesTabletNavigation ? [.search] + AppTab.allCases.filter { $0 != .search } : AppTab.allCases
         return TabView(selection: $selectedTab) {
             ForEach(visibleTabs) { tab in
-                Tab(value: tab, role: tab == .search ? .search : nil) {
+                Tab(value: tab, role: tab == .search && !usesTabletNavigation ? .search : nil) {
                     tabNavigationStack(for: tab)
                 } label: {
                     Label {

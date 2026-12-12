@@ -170,6 +170,7 @@ struct StorageManagementView: View {
                 systemImage: "photo.stack",
                 byteCount: model.usage.networkCacheBytes
             )
+            .id("ui.settings.storage.network_cache")
 
             storageUsageRow(
                 title: L10n.string("ui.settings.storage.temporary_files"),
@@ -177,6 +178,7 @@ struct StorageManagementView: View {
                 systemImage: "waveform.path",
                 byteCount: model.usage.temporaryFilesBytes
             )
+            .id("ui.settings.storage.temporary_files")
 
             storageUsageRow(
                 title: L10n.string("ui.settings.storage.database"),
@@ -187,6 +189,7 @@ struct StorageManagementView: View {
                 systemImage: "cylinder.split.1x2",
                 byteCount: model.usage.databaseBytes
             )
+            .id("ui.settings.storage.database")
         }
     }
 
@@ -199,6 +202,7 @@ struct StorageManagementView: View {
                 systemImage: "eraser",
                 byteCount: model.usage.reclaimableCacheBytes
             )
+            .id("ui.settings.storage.clear_all_caches")
 
             cleanupButton(
                 action: .networkCache,
@@ -207,6 +211,7 @@ struct StorageManagementView: View {
                 systemImage: "photo.on.rectangle.angled",
                 byteCount: model.usage.networkCacheBytes
             )
+            .id("ui.settings.storage.clear_network_cache")
 
             cleanupButton(
                 action: .temporaryFiles,
@@ -218,6 +223,7 @@ struct StorageManagementView: View {
                 systemImage: "waveform",
                 byteCount: model.usage.temporaryFilesBytes
             )
+            .id("ui.settings.storage.clear_temporary_files")
         } header: {
             Text("ui.settings.storage.section.cache_cleanup")
         } footer: {
@@ -240,6 +246,7 @@ struct StorageManagementView: View {
                     byteCount: nil,
                     disabled: !downloads.activeDownloads.isEmpty
                 )
+                .id("ui.settings.storage.repair_downloads")
 
                 cleanupButton(
                     action: .automaticCacheHistory,
@@ -248,6 +255,7 @@ struct StorageManagementView: View {
                     systemImage: "arrow.counterclockwise",
                     byteCount: nil
                 )
+                .id("ui.settings.storage.reset_cache_history")
             }
 
             Button {
@@ -267,6 +275,7 @@ struct StorageManagementView: View {
                     byteCount: model.usage.databaseBytes
                 )
             }
+            .id("ui.settings.storage.optimize_database")
             .disabled(
                 model.isBusy
                     || (
@@ -297,6 +306,7 @@ struct StorageManagementView: View {
                     byteCount: model.usage.downloadsBytes
                 )
             }
+            .id("ui.settings.storage.delete_all_downloads")
             .disabled(
                 model.isBusy
                     || (

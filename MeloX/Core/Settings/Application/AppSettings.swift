@@ -552,6 +552,10 @@ final class AppSettings {
         didSet { defaults.set(shrinksPausedArtwork, forKey: Key.shrinksPausedArtwork) }
     }
 
+    var usesMelismaRenderer: Bool {
+        didSet { defaults.set(usesMelismaRenderer, forKey: "lyrics.useMelisma") }
+    }
+
     var lyricsStyle: LyricsStyle {
         didSet { defaults.set(lyricsStyle.rawValue, forKey: Key.lyricsStyle) }
     }
@@ -980,10 +984,11 @@ final class AppSettings {
         }
     }
 
+    // Route latency is transient; the listener’s saved offset stays independent of the device.
+    var airPlayLyricsLatency: TimeInterval = 0
+
     var wordByWordLyricsAdvanceTime: TimeInterval {
-        lyricsAdvanceTimeAppliesToWordByWord
-            ? lyricsAdvanceTime
-            : 0
+        (lyricsAdvanceTimeAppliesToWordByWord ? lyricsAdvanceTime : 0) - airPlayLyricsLatency
     }
 
     func effectiveLyricsAdvanceTime(
@@ -994,7 +999,7 @@ final class AppSettings {
             : lyricsPseudoWordByWord
         return usesWordByWordPresentation
             ? wordByWordLyricsAdvanceTime
-            : lyricsAdvanceTime
+            : lyricsAdvanceTime - airPlayLyricsLatency
     }
 
     func effectiveLyricsAdvanceTime(
@@ -1231,6 +1236,7 @@ final class AppSettings {
         ) as? Double ?? Self.defaultPlayerBackgroundSaturation
         motionArtworkEnabled = defaults.object(forKey: Key.motionArtworkEnabled) as? Bool ?? true
         shrinksPausedArtwork = defaults.object(forKey: Key.shrinksPausedArtwork) as? Bool ?? true
+        usesMelismaRenderer = defaults.bool(forKey: "lyrics.useMelisma")
         let storedLyricsStyle = defaults.string(forKey: Key.lyricsStyle) ?? ""
         switch storedLyricsStyle {
         case "spotlight":
@@ -1672,6 +1678,7 @@ final class AppSettings {
             Self.defaultPlayerBackgroundSaturation
         motionArtworkEnabled = true
         shrinksPausedArtwork = true
+        usesMelismaRenderer = false
         lyricsStyle = .appleMusic
         lyricsInterlude.reset()
         appleMusicLyricsInterfaceAutoHideDelay =

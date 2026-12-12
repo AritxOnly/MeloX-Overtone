@@ -4,6 +4,7 @@ struct GeneralSettingsView: View {
     @Environment(AppSettings.self) private var settings
 
     @State private var classicIcon = UIApplication.shared.alternateIconName == "AppIconClassic"
+    @State private var editingSourceID: String?
     @State private var changingIcon = false
     @State private var iconError: String?
 
@@ -24,6 +25,7 @@ struct GeneralSettingsView: View {
                             .tag(language)
                     }
                 }
+                .id("ui.settings.language.picker")
             } header: {
                 Text("ui.settings.language.section")
             } footer: {
@@ -43,11 +45,13 @@ struct GeneralSettingsView: View {
                         .tag(appearance)
                     }
                 }
+                .id("ui.settings.general.theme.picker")
 
                 Picker("ui.settings.appearance.accent", selection: $settings.accent) {
                     Text("ui.settings.appearance.classic").tag(AppAccent.classic)
                     Text(verbatim: "iOS27.3+").tag(AppAccent.blue)
                 }
+                .id("ui.settings.appearance.accent")
 
                 Picker("ui.settings.appearance.app_icon", selection: Binding(
                     get: { classicIcon }, set: changeIcon
@@ -55,6 +59,7 @@ struct GeneralSettingsView: View {
                     Text("ui.settings.appearance.classic").tag(true)
                     Text(verbatim: "iOS 27.3+").tag(false)
                 }
+                .id("ui.settings.appearance.app_icon")
                 .disabled(changingIcon || !UIApplication.shared.supportsAlternateIcons)
             } header: {
                 Text("ui.settings.general.appearance.section")
@@ -67,6 +72,7 @@ struct GeneralSettingsView: View {
                     "ui.settings.general.clipboard_recognition",
                     isOn: $settings.recognizesClipboardLinksOnLaunch
                 )
+                .id("ui.settings.general.clipboard_recognition")
             } header: {
                 Text("ui.settings.general.clipboard.section")
             } footer: {
@@ -75,10 +81,11 @@ struct GeneralSettingsView: View {
                 )
             }
 
-            MusicSourceSettingsSection()
+            MusicSourceSettingsSection { editingSourceID = $0.id }
 
             Section("ui.navigation.search") {
                 Toggle("ui.settings.general.search_suggestions", isOn: $settings.searchSuggestionsEnabled)
+                    .id("ui.settings.general.search_suggestions")
             }
 
             Section {
@@ -86,8 +93,14 @@ struct GeneralSettingsView: View {
                     "ui.settings.general.cache_page_content",
                     isOn: $settings.automaticallyCachesPageContent
                 )
+                .id("ui.settings.general.cache_page_content")
             } footer: {
                 Text("ui.settings.general.cache_page_content.footer")
+            }
+        }
+        .navigationDestination(item: $editingSourceID) { id in
+            if let package = MusicSourceLibrary.shared.packages.first(where: { $0.id == id }) {
+                MusicSourceEditor(package: package)
             }
         }
         .navigationTitle("ui.settings.catalog.general.title")

@@ -1,5 +1,9 @@
 import Foundation
+#if os(macOS)
+import AppKit
+#else
 import UIKit
+#endif
 
 struct BluetoothDeviceMapping: Codable {
     let name: String
@@ -67,6 +71,10 @@ enum PlaybackOutputIcon: Equatable {
     case symbol(String)
 
     static func availableSymbol(_ name: String, fallback: String) -> Self {
+        #if os(macOS)
+        .symbol(NSImage(systemSymbolName: name, accessibilityDescription: nil) == nil ? fallback : name)
+        #else
         .symbol(UIImage(systemName: name) == nil ? fallback : name)
+        #endif
     }
 }

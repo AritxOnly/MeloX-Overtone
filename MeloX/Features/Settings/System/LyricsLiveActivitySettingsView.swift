@@ -33,6 +33,7 @@ struct LyricsLiveActivitySettingsView: View {
                         text: $settings.lyricsLiveActivityTitleFormat
                     )
                 }
+                .id("ui.settings.system_lyrics.title_format")
 
                 LabeledContent("ui.settings.system_lyrics.subtitle_format") {
                     formatField(
@@ -42,6 +43,7 @@ struct LyricsLiveActivitySettingsView: View {
                                 .lyricsLiveActivitySubtitleFormat
                     )
                 }
+                .id("ui.settings.system_lyrics.subtitle_format")
 
                 LabeledContent("ui.settings.live_activity.compact_format") {
                     formatField(
@@ -51,6 +53,7 @@ struct LyricsLiveActivitySettingsView: View {
                                 .lyricsLiveActivityCompactFormat
                     )
                 }
+                .id("ui.settings.live_activity.compact_format")
             } header: {
                 Text("ui.settings.lyrics_format.section")
             } footer: {
@@ -64,6 +67,7 @@ struct LyricsLiveActivitySettingsView: View {
                         $settings
                             .lyricsLiveActivityShowsArtwork
                 )
+                .id("ui.settings.live_activity.show_artwork")
 
                 Picker(
                     "ui.settings.live_activity.text_size",
@@ -77,6 +81,7 @@ struct LyricsLiveActivitySettingsView: View {
                         Text(size.title).tag(size)
                     }
                 }
+                .id("ui.settings.live_activity.text_size")
 
                 Toggle(
                     "ui.settings.live_activity.auto_scroll",
@@ -84,6 +89,7 @@ struct LyricsLiveActivitySettingsView: View {
                         $settings
                             .lyricsLiveActivityScrollsCompactText
                 )
+                .id("ui.settings.live_activity.auto_scroll")
 
                 if settings.lyricsLiveActivityScrollsCompactText {
                     valueSlider(
@@ -101,6 +107,7 @@ struct LyricsLiveActivitySettingsView: View {
                                 Int(settings.lyricsLiveActivityScrollSpeed.rounded())
                             )
                     )
+                    .id("ui.settings.live_activity.scroll_speed")
 
                     valueSlider(
                         title: L10n.string("ui.settings.live_activity.start_pause"),
@@ -116,6 +123,7 @@ struct LyricsLiveActivitySettingsView: View {
                             settings.lyricsLiveActivityScrollPause
                         )
                     )
+                    .id("ui.settings.live_activity.start_pause")
                 }
             } header: {
                 Text("ui.settings.live_activity.compact.section")
@@ -130,12 +138,14 @@ struct LyricsLiveActivitySettingsView: View {
                         $settings
                             .lyricsLiveActivityShowsNextLyric
                 )
+                .id("ui.settings.live_activity.show_next")
                 Toggle(
                     "ui.settings.live_activity.show_progress",
                     isOn:
                         $settings
                             .lyricsLiveActivityShowsProgress
                 )
+                .id("ui.settings.live_activity.show_progress")
             } header: {
                 Text("ui.settings.live_activity.expanded.section")
             }

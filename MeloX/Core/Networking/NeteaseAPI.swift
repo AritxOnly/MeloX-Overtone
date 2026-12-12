@@ -51,6 +51,8 @@ enum APIError: LocalizedError {
 @MainActor
 @Observable
 final class NeteaseAPI {
+    let playbackObservation = PlaybackSyncObservation()
+
     @ObservationIgnored
     private let settings: AppSettings
 

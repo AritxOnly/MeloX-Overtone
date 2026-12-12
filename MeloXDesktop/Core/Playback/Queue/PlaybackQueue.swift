@@ -51,6 +51,12 @@ struct PlaybackQueue {
     private(set) var currentIndex = 0
     private(set) var isShuffled = false
 
+    private(set) var albumTrackCount = 0
+
+    var preservesAlbumTransition: Bool {
+        !isShuffled && albumTrackCount > 0 && (currentIndex + 1 < albumTrackCount || albumTrackCount == songs.count)
+    }
+
     private var shuffledOrder: [Int] = []
     private var shuffledPosition = 0
 
@@ -98,13 +104,14 @@ struct PlaybackQueue {
         songs: [Song],
         currentIndex: Int,
         isShuffled: Bool,
-        shuffledOrder: [Int]
+        shuffledOrder: [Int], albumTrackCount: Int = 0
     ) {
         self.songs = songs
         self.currentIndex = songs.isEmpty
             ? 0
             : min(max(currentIndex, 0), songs.count - 1)
         self.isShuffled = isShuffled
+        self.albumTrackCount = (0...songs.count).contains(albumTrackCount) ? albumTrackCount : 0
 
         if isShuffled, isValidShuffleOrder(shuffledOrder) {
             self.shuffledOrder = shuffledOrder
@@ -117,7 +124,13 @@ struct PlaybackQueue {
         }
     }
 
-    mutating func replace(with songs: [Song], startingAt index: Int) {
+    mutating func replace(with songs: [Song], startingAt index: Int, isFullAlbum: Bool = false) {
+        albumTrackCount = isFullAlbum ? songs.count : 0
+        if isFullAlbum {
+            isShuffled = false
+            shuffledOrder = []
+            shuffledPosition = 0
+        }
         self.songs = songs
         currentIndex = songs.isEmpty ? 0 : min(max(index, 0), songs.count - 1)
         if isShuffled {
@@ -192,6 +205,7 @@ struct PlaybackQueue {
         }
 
         let insertionIndex = min(currentIndex + 1, songs.endIndex)
+        if insertionIndex < albumTrackCount { albumTrackCount = 0 }
         songs.insert(song, at: insertionIndex)
 
         guard isShuffled else { return }
@@ -210,6 +224,7 @@ struct PlaybackQueue {
     }
 
     mutating func keepCurrentSongOnly() {
+        albumTrackCount = 0
         guard let currentSong else {
             songs = []
             currentIndex = 0
@@ -250,6 +265,7 @@ struct PlaybackQueue {
             retainedSongs.append(song)
         }
 
+        if removedIndices.contains(where: { $0 < albumTrackCount }) { albumTrackCount = 0 }
         songs = retainedSongs
         currentIndex = remappedIndex[currentIndex] ?? 0
         guard isShuffled else { return }
@@ -263,6 +279,7 @@ struct PlaybackQueue {
             return false
         }
 
+        if index < albumTrackCount { albumTrackCount = 0 }
         songs.remove(at: index)
         if index < currentIndex {
             currentIndex -= 1
@@ -324,6 +341,9 @@ struct PlaybackQueue {
             fromOffsets: source,
             toOffset: destination
         )
+        if zip(positions, upcomingSongs).contains(where: { songs[$0.0].id != $0.1.id }) {
+            albumTrackCount = 0
+        }
         for (position, song) in zip(positions, upcomingSongs) {
             songs[position] = song
         }

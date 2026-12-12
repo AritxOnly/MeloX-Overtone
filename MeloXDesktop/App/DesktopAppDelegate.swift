@@ -4,6 +4,10 @@ import AppKit
 final class DesktopAppDelegate: NSObject, NSApplicationDelegate {
     let model = DesktopAppModel()
 
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        model.settings.applyDockIcon()
+    }
+
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let menu = NSMenu()
         menu.autoenablesItems = false

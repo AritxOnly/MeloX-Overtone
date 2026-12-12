@@ -88,7 +88,7 @@ struct AlbumRouteContext: Hashable {
 }
 
 enum MusicRoute: Hashable {
-    case song(Song)
+    case song(Song, section: SongDetailSection = .credits)
     case playlist(PlaylistRouteContext)
     case toplist(PlaylistRouteContext)
     case playlistCategory(String)
@@ -134,7 +134,7 @@ enum MusicRoute: Hashable {
 
     var transitionID: String {
         switch self {
-        case .song(let song):
+        case .song(let song, _):
             "song-\(song.id)"
         case .playlist(let context):
             "playlist-\(context.id)"
@@ -272,8 +272,8 @@ private struct MusicRouteDestination: View {
     @ViewBuilder
     var body: some View {
         switch route {
-        case .song(let song):
-            SongDetailView(song: song)
+        case .song(let song, let section):
+            SongDetailView(song: song, initialSection: section)
         case .playlist(let context):
             PlaylistDetailView(playlist: context)
         case .toplist(let context):

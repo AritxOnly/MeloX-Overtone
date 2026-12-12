@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct DesktopRouteView: View {
+    @Environment(DesktopAppModel.self) private var model
     let route: DesktopRoute
 
     var body: some View {
@@ -9,6 +10,24 @@ struct DesktopRouteView: View {
             DesktopAlbumDetailView(albumID: id)
         case .artist(let id):
             DesktopArtistDetailView(artistID: id)
+                .id(id)
+        case .artistCatalog(let id, let name, let kind):
+            DesktopArtistCatalogView(artistID: id, artistName: name, kind: kind)
+                .id(route)
+        case .listeningRank(let id):
+            DesktopListeningRankView(userID: id)
+        case .profile(let profile):
+            DesktopProfileView(profile: profile)
+        case .activity(let feed):
+            DesktopInboxActivityView(feed: feed)
+        case .conversation(let contact):
+            DesktopConversationPane(contact: contact)
+                .onAppear { model.ui.isConversationOpen = true }
+                .onDisappear { model.ui.isConversationOpen = false }
+        case .playlistCategory(let category):
+            DesktopDiscoveryView(initialCategory: category)
+        case .releases:
+            DesktopReleasesView()
         case .dailySongs:
             DesktopPersonalizedPlaylistView(kind: .dailySongs)
         case .privateRoaming:
@@ -43,7 +62,10 @@ struct DesktopCollectionHeader: View {
     let artworkURL: URL?
     let kind: String
     let title: String
-    let subtitle: String?
+    var subtitle: String? = nil
+    var artists: [Artist] = []
+    var album: Album? = nil
+    var linksEnabled = true
     let metadata: String?
     let description: String?
     let songs: [Song]
@@ -53,39 +75,24 @@ struct DesktopCollectionHeader: View {
     var shareURL: URL?
     var artworkSystemImage: String?
     var artworkTint: Color = .red
+    var downloadAll: (() async -> Void)?
+    var collectionTrackIDs: [Int]?
     var supplementaryAction: DesktopCollectionSupplementaryAction?
     var onPlayAll: ((Bool) async -> Void)?
+    var toolsInToolbar = false
 
     @Environment(DesktopAppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isDescriptionExpanded = false
-    @State private var isArtworkHovered = false
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 34) {
-            artwork(size: 278)
+        HStack(alignment: .center, spacing: 32) {
+            artworkContent
+                .frame(width: 268, height: 268)
+                .shadow(color: .black.opacity(0.12), radius: 6, y: 3)
             details
-                .padding(.bottom, 6)
-            Spacer(minLength: 0)
         }
-    }
-
-    private func artwork(size: CGFloat) -> some View {
-        artworkContent
-            .frame(width: size, height: size)
-            .scaleEffect(isArtworkHovered ? 1.012 : 1)
-            .shadow(
-                color: .black.opacity(isArtworkHovered ? 0.24 : 0.20),
-                radius: isArtworkHovered ? 22 : 18,
-                y: isArtworkHovered ? 12 : 10
-            )
-            .onHover { isArtworkHovered = $0 }
-            .animation(
-                reduceMotion
-                    ? nil
-                    : .snappy(duration: 0.25, extraBounce: 0.04),
-                value: isArtworkHovered
-            )
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
@@ -101,34 +108,29 @@ struct DesktopCollectionHeader: View {
             }
             .clipShape(.rect(cornerRadius: 11, style: .continuous))
         } else {
-            DesktopArtworkView(url: artworkURL, cornerRadius: 11)
+            DesktopArtworkView(url: artworkURL, cornerRadius: 7)
         }
     }
 
     private var details: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(kind.uppercased())
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
-            Text(title)
-                .font(.system(size: 32, weight: .bold))
-                .lineLimit(2)
-            if let subtitle, !subtitle.isEmpty {
-                Text(subtitle)
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(.red)
-                    .lineLimit(2)
+        VStack(alignment: .leading, spacing: 4) {
+            Spacer(minLength: 4)
+            Text(title).font(.system(size: 25, weight: .bold)).lineLimit(2)
+            if !artists.isEmpty || album != nil {
+                DesktopMusicCredits(artists: artists, album: album, linksEnabled: linksEnabled, color: .primary)
+                    .font(.system(size: 24)).lineLimit(2)
+            } else if let subtitle, !subtitle.isEmpty {
+                Text(subtitle).font(.system(size: 24)).lineLimit(2)
             }
-            if let metadata, !metadata.isEmpty {
-                Text(metadata)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.secondary)
-            }
+            Text([kind, metadata].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                .font(.caption).foregroundStyle(.secondary)
+            Spacer(minLength: 6)
             descriptionView
+            if description?.isEmpty == false { Spacer(minLength: 4) }
             actions
-                .padding(.top, 10)
         }
-        .frame(maxWidth: 620, alignment: .leading)
+        .frame(minHeight: 268)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
@@ -155,7 +157,7 @@ struct DesktopCollectionHeader: View {
                     }
                     .buttonStyle(.plain)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.red)
+                    .foregroundStyle(model.settings.accent.color)
                 }
             }
         }
@@ -163,18 +165,6 @@ struct DesktopCollectionHeader: View {
 
     private var actions: some View {
         HStack(spacing: 12) {
-            Button("ui.common.play", systemImage: "play.fill") {
-                Task {
-                    if let onPlayAll {
-                        await onPlayAll(false)
-                    } else {
-                        await model.player.playAll(songs, sourceID: sourceID)
-                    }
-                }
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(songs.isEmpty)
-
             Button("ui.player.shuffle", systemImage: "shuffle") {
                 Task {
                     if let onPlayAll {
@@ -187,7 +177,27 @@ struct DesktopCollectionHeader: View {
                     }
                 }
             }
+            .labelStyle(.iconOnly)
+            .buttonBorderShape(.circle)
             .buttonStyle(.bordered)
+            .controlSize(.large)
+            .disabled(songs.isEmpty)
+
+            Button {
+                Task {
+                    if let onPlayAll {
+                        await onPlayAll(false)
+                    } else {
+                        await model.player.playAll(songs, sourceID: sourceID)
+                    }
+                }
+            } label: {
+                Label("ui.common.play", systemImage: "play.fill").frame(minWidth: 82)
+            }
+            .buttonBorderShape(.capsule)
+            .tint(.primary)
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
             .disabled(songs.isEmpty)
 
             if let supplementaryAction {
@@ -223,30 +233,47 @@ struct DesktopCollectionHeader: View {
                 )
             }
 
-            if model.settings.isContentFeatureEnabled(.downloads)
-                || shareURL != nil {
-                Menu {
-                    if model.settings.isContentFeatureEnabled(.downloads) {
-                        Button("ui.desktop.collection.download_all", systemImage: "arrow.down.circle") {
-                            model.downloads.start(
-                                songs,
-                                quality: model.settings.quality
-                            )
-                        }
-                        .disabled(songs.isEmpty)
-                    }
+            if !toolsInToolbar {
+                DesktopCollectionTools(shareURL: shareURL, songs: songs, collectionTrackIDs: collectionTrackIDs, downloadAll: downloadAll)
+            }
+        }
+    }
+}
 
-                    if let shareURL {
-                        ShareLink(item: shareURL) {
-                            Label("ui.common.share", systemImage: "square.and.arrow.up")
-                        }
+struct DesktopCollectionTools: View {
+    @Environment(DesktopAppModel.self) private var model
+    let shareURL: URL?
+    let songs: [Song]
+    var collectionTrackIDs: [Int]?
+    var downloadAll: (() async -> Void)?
+
+    var body: some View {
+        Group {
+            if let shareURL {
+                ShareLink(item: shareURL) { Image(systemName: "square.and.arrow.up") }
+                    .buttonStyle(.bordered)
+                    .help(L10n.string("ui.common.share"))
+            }
+            if model.settings.isContentFeatureEnabled(.downloads) {
+                let ids = Set(collectionTrackIDs ?? songs.map(\.id))
+                let completed = model.downloads.downloads.filter { ids.contains($0.id) }.count
+                let active = model.downloads.activeDownloads.values.filter { ids.contains($0.id) }
+                Button {
+                    Task {
+                        if let downloadAll { await downloadAll() }
+                        else { model.downloads.start(songs, quality: model.settings.quality) }
                     }
                 } label: {
-                    Image(systemName: "ellipsis")
-                }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .help(L10n.string("ui.common.more"))
+                    if !active.isEmpty {
+                        let fraction = active.compactMap(\.fractionCompleted).reduce(0, +)
+                        ProgressView(value: (Double(completed) + fraction) / Double(max(ids.count, 1)))
+                            .progressViewStyle(.circular).controlSize(.small)
+                    } else {
+                        Image(systemName: completed == ids.count && !ids.isEmpty ? "checkmark.circle" : "arrow.down.circle")
+                    }
+                }.buttonStyle(.bordered).disabled(ids.isEmpty || completed == ids.count || !active.isEmpty)
+                    .accessibilityLabel("ui.desktop.collection.download_all")
+                    .help(L10n.string("ui.desktop.collection.download_all"))
             }
         }
     }
@@ -270,7 +297,7 @@ struct DesktopCollectionTrackList: View {
             ? makeDiscGroups(from: entries)
             : []
 
-        LazyVStack(spacing: 1) {
+        Group {
             if groupsByDisc, discGroups.count > 1 {
                 ForEach(discGroups) { group in
                     Text(L10n.format("ui.desktop.collection.disc", group.id))
@@ -397,5 +424,27 @@ struct DesktopDetailErrorView: View {
             Button("ui.common.retry", action: retry)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+
+struct DesktopCollectionSurface: ViewModifier {
+    let artworkURL: URL?
+    @State private var palette: ArtworkDetailPalette?
+    @Environment(\.colorScheme) private var systemScheme
+
+    func body(content: Content) -> some View {
+        let source = palette?.sourceRGB
+        let prefersDark = source.map { ($0.x * 0.2126 + $0.y * 0.7152 + $0.z * 0.0722) < 0.84 } ?? (systemScheme == .dark)
+        let rgb = source.map { prefersDark ? $0 * 0.19 + SIMD3(repeating: 0.035) : $0 * 0.88 }
+        let surface = rgb.map { Color(red: $0.x, green: $0.y, blue: $0.z) } ?? Color(nsColor: .textBackgroundColor)
+        let scheme: ColorScheme = prefersDark ? .dark : .light
+        content
+            .background(surface.ignoresSafeArea())
+            .environment(\.colorScheme, scheme)
+            .task(id: artworkURL) {
+                let value = await ArtworkAccentColorProvider.shared.detailPalette(for: artworkURL)
+                if !Task.isCancelled { palette = value }
+            }
     }
 }

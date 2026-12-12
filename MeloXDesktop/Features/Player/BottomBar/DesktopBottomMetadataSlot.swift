@@ -12,7 +12,6 @@ struct DesktopBottomMetadataSlot: View {
     let openNowPlaying: () -> Void
     @State private var isProgressExpanded = false
     @State private var isArtworkHovered = false
-    @GestureState private var isProgressPressed = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -24,17 +23,6 @@ struct DesktopBottomMetadataSlot: View {
         }
         .frame(height: DesktopBottomPlayerMetrics.outerHeight)
         .contentShape(.rect)
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 0)
-                .updating($isProgressPressed) { _, pressed, _ in
-                    guard isProgressExpanded else { return }
-                    pressed = true
-                }
-        )
-        .animation(
-            reduceMotion ? nil : DesktopPlayerMotion.progressPress,
-            value: isProgressPressed
-        )
         .onContinuousHover { phase in
             switch phase {
             case .active(let location):
@@ -53,28 +41,21 @@ struct DesktopBottomMetadataSlot: View {
 
     private var metadataContent: some View {
         HStack(spacing: 4) {
-            Button(action: openNowPlaying) {
-                HStack(spacing: 9) {
-                    artwork
-
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(song.name)
+            HStack(spacing: 9) {
+                Button(action: openNowPlaying) { artwork }
+                    .accessibilityLabel("ui.player.now_playing")
+                VStack(alignment: .leading, spacing: 1) {
+                    Button(action: openNowPlaying) {
+                        PlayerMarquee(text: song.name)
                             .font(.system(size: 12.5, weight: .semibold))
                             .lineLimit(1)
-                        Text(
-                            L10n.joined(
-                                [song.artistText, song.album?.name ?? ""],
-                                separatorKey:
-                                    "ui.common.title_detail_separator"
-                            )
-                        )
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(.rect)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    DesktopMusicCredits(song: song)
+                        .font(.system(size: 11.5))
+                        .lineLimit(1)
                 }
-                .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .padding(.bottom, 8)
@@ -104,24 +85,12 @@ struct DesktopBottomMetadataSlot: View {
                 )
             }
 
-            DesktopBottomSeekBar(
-                isExpanded: isProgressExpanded,
-                isPressed: isProgressPressed
-            )
+            DesktopBottomSeekBar(isExpanded: isProgressExpanded)
             .frame(height: 14)
             .contentShape(.rect)
         }
         .padding(.bottom, 1)
-        .scaleEffect(
-            x: isProgressPressed
-                ? 1.022
-                : isProgressExpanded
-                    ? 1
-                    : DesktopBottomProgressMetrics
-                        .collapsedProgressHorizontalScale,
-            y: isProgressPressed ? 1.06 : 1,
-            anchor: .bottom
-        )
+
     }
 
     private var artwork: some View {

@@ -28,8 +28,8 @@ struct NowPlayingSongActions: View {
                     .presentationDragIndicator(.visible)
             case .comments(let selectedSong):
                 SongCommentsSheet(song: selectedSong)
-            case .songWiki(let selectedSong):
-                SongWikiSheet(song: selectedSong)
+            case .songDetail(let selectedSong, let section):
+                SongWikiSheet(song: selectedSong, initialSection: section)
             case .listenTogether:
                 ListenTogetherView()
                     .presentationDetents([.medium, .large])
@@ -153,13 +153,8 @@ struct NowPlayingSongActions: View {
                         systemImage: "bubble.left.and.bubble.right"
                     )
                 }
-                Button {
-                    presentedSheet = .songWiki(song)
-                } label: {
-                    Label(
-                        "ui.song.credits.title",
-                        systemImage: "info.circle"
-                    )
+                SongDetailMenuActions { section in
+                    presentedSheet = .songDetail(song, section)
                 }
                 Button {
                     presentedSheet = .listenTogether
@@ -265,7 +260,7 @@ struct NowPlayingSongActions: View {
 private enum NowPlayingSongSheet: Identifiable {
     case addToPlaylist(Song)
     case comments(Song)
-    case songWiki(Song)
+    case songDetail(Song, SongDetailSection)
     case listenTogether
     case sleepTimer
     case beatNetDebug
@@ -275,8 +270,8 @@ private enum NowPlayingSongSheet: Identifiable {
             "add-to-playlist-\(song.id)"
         case .comments(let song):
             "comments-\(song.id)"
-        case .songWiki(let song):
-            "song-wiki-\(song.id)"
+        case .songDetail(let song, let section):
+            "song-detail-\(song.id)-\(section.rawValue)"
         case .listenTogether:
             "listen-together"
         case .sleepTimer:

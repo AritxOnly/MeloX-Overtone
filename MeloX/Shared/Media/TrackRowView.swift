@@ -49,7 +49,7 @@ struct TrackRowView: View {
         }
     }
 
-    private var trackLabel: some View {
+    private var trackContent: some View {
         HStack(spacing: 12) {
             if showsArtwork {
                 SongRowArtwork(songID: song.id, url: song.album?.artworkURL, size: playAction == nil ? 44 : 48, representsCurrentEntry: representsCurrentEntry)
@@ -101,21 +101,27 @@ struct TrackRowView: View {
         .contextMenu { actions }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText)
-        .accessibilityAction(named: L10n.string("ui.song.view_information")) {
-            openMusicRoute(.song(song))
-        }
         .accessibilityAction(named: L10n.string("ui.player.play_next")) {
             Task { await player.playNext(song) }
         }
-        .accessibilityAction(named: L10n.string("ui.playlists.add_to")) {
-            presentedSheet = .addToPlaylist(song)
-        }
-        .songFavoriteAccessibilityAction(
-            song: song,
-            library: library
-        )
-        .accessibilityAction(named: L10n.string("ui.comments.view")) {
-            presentedSheet = .comments(song)
+    }
+
+    @ViewBuilder
+    private var trackLabel: some View {
+        if song.musicSource == nil {
+            trackContent
+                .accessibilityAction(named: L10n.string("ui.song.view_information")) {
+                    openMusicRoute(.song(song))
+                }
+                .accessibilityAction(named: L10n.string("ui.playlists.add_to")) {
+                    presentedSheet = .addToPlaylist(song)
+                }
+                .songFavoriteAccessibilityAction(song: song, library: library)
+                .accessibilityAction(named: L10n.string("ui.comments.view")) {
+                    presentedSheet = .comments(song)
+                }
+        } else {
+            trackContent
         }
     }
 
@@ -131,6 +137,13 @@ struct TrackRowView: View {
             )
         }
 
+        if song.musicSource == nil {
+            neteaseActions
+        }
+    }
+
+    @ViewBuilder
+    private var neteaseActions: some View {
         Button {
             presentedSheet = .addToPlaylist(song)
         } label: {
@@ -174,10 +187,8 @@ struct TrackRowView: View {
             }
         }
 
-        Button {
-            openMusicRoute(.song(song))
-        } label: {
-            Label("ui.song.credits.title", systemImage: "info.circle")
+        SongDetailMenuActions { section in
+            openMusicRoute(.song(song, section: section))
         }
 
         Button {

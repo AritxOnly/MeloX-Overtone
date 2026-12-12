@@ -1,12 +1,14 @@
 import SwiftUI
 
 struct SongWikiSections: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     let wiki: SongWiki
 
     var body: some View {
         memorySection
-        tagSection
         attributeSection
+        tagSection
 
         ForEach(wiki.associationGroups) { group in
             associationSection(group)
@@ -22,16 +24,40 @@ struct SongWikiSections: View {
     private var memorySection: some View {
         if !wiki.memories.isEmpty {
             Section {
-                ForEach(wiki.memories) { memory in
-                    LabeledContent(memory.title) {
-                        Text(memory.value)
-                            .multilineTextAlignment(.trailing)
-                            .foregroundStyle(.secondary)
-                    }
-                }
+                memorySummary
+                    .padding(.vertical, 4)
             } header: {
                 sectionHeader("ui.song.wiki.section.memories")
             }
+        }
+    }
+
+    @ViewBuilder
+    private var memorySummary: some View {
+        let stacked = VStack(alignment: .leading, spacing: 12) { memoryFields }
+        if dynamicTypeSize.isAccessibilitySize {
+            stacked
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 24) { memoryFields }
+                    .fixedSize(horizontal: true, vertical: false)
+                stacked
+            }
+        }
+    }
+
+    private var memoryFields: some View {
+        ForEach(wiki.memories) { memory in
+            VStack(alignment: .leading, spacing: 4) {
+                Text(memory.title)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Text(memory.value)
+                    .font(.headline)
+                    .monospacedDigit()
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -40,16 +66,20 @@ struct SongWikiSections: View {
         if !wiki.tagGroups.isEmpty {
             Section {
                 ForEach(wiki.tagGroups) { group in
-                    LabeledContent(group.title) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(group.title)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                         Text(
                             L10n.joined(
                                 group.values,
                                 separatorKey: "ui.common.compact_list_separator"
                             )
                         )
-                        .multilineTextAlignment(.trailing)
-                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     }
+                    .padding(.vertical, 2)
+                    .accessibilityElement(children: .combine)
                 }
             } header: {
                 sectionHeader("ui.song.wiki.section.tags")
@@ -62,10 +92,7 @@ struct SongWikiSections: View {
         if !wiki.attributes.isEmpty {
             Section {
                 ForEach(wiki.attributes) { attribute in
-                    LabeledContent(attribute.title) {
-                        Text(attribute.value)
-                            .multilineTextAlignment(.trailing)
-                    }
+                    LabeledContent(attribute.title, value: attribute.value)
                 }
             } header: {
                 sectionHeader("ui.song.wiki.section.basic_information")
@@ -78,24 +105,18 @@ struct SongWikiSections: View {
     ) -> some View {
         Section {
             ForEach(group.details) { detail in
-                VStack(alignment: .leading, spacing: 4) {
-                    if let title = detail.title {
-                        Text(title)
-                            .font(.body)
-                    }
-                    if let subtitle = detail.subtitle {
-                        Text(subtitle)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    if let body = detail.body {
+                if let body = detail.body, detail.title != nil || detail.subtitle != nil {
+                    DisclosureGroup {
                         Text(body)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
+                    } label: {
+                        associationLabel(detail)
                     }
+                } else if let body = detail.body {
+                    Text(body)
+                } else {
+                    associationLabel(detail)
                 }
-                .padding(.vertical, 2)
             }
         } header: {
             HStack {
@@ -103,11 +124,28 @@ struct SongWikiSections: View {
                 Spacer()
                 if let countText = group.countText {
                     Text(countText)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
             }
             .font(.headline)
             .textCase(nil)
         }
+    }
+
+    private func associationLabel(_ detail: SongWikiAssociationDetail) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            if let title = detail.title {
+                Text(title)
+                    .foregroundStyle(.primary)
+            }
+            if let subtitle = detail.subtitle {
+                Text(subtitle)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
@@ -149,20 +187,20 @@ struct SongWikiSections: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(reference.title)
                                     .foregroundStyle(.primary)
-                                    .lineLimit(1)
+                                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
 
                                 if let artist = reference.artist {
                                     Text(artist)
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
-                                        .lineLimit(1)
+                                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                                 }
 
                                 if let note = reference.note {
                                     Text(note)
                                         .font(.caption2)
                                         .foregroundStyle(.tertiary)
-                                        .lineLimit(1)
+                                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                                 }
                             }
                         }
@@ -192,7 +230,7 @@ struct SongWikiSections: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(reference.title)
                                     .foregroundStyle(.primary)
-                                    .lineLimit(2)
+                                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
 
                                 if reference.playCount > 0 {
                                     Text(
@@ -239,25 +277,6 @@ struct SongWikiSections: View {
     }
 }
 
-struct SongWikiContent: View {
-    let song: Song
-    let wiki: SongWiki
-
-    var body: some View {
-        List {
-            Section {
-                SongCreditsHeaderView(song: song)
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-            .listRowSeparator(.hidden)
-
-            SongWikiSections(wiki: wiki)
-        }
-        .listStyle(.insetGrouped)
-    }
-}
-
 private struct SongWikiRelatedSongDestination: View {
     @Environment(NeteaseAPI.self) private var api
 
@@ -270,7 +289,7 @@ private struct SongWikiRelatedSongDestination: View {
     var body: some View {
         Group {
             if let song {
-                SongDetailView(song: song)
+                SongWikiView(song: song)
             } else {
                 switch phase {
                 case .loading:

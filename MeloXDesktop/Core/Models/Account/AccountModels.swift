@@ -1,6 +1,6 @@
 import Foundation
 
-struct AccountProfile: Decodable, Hashable, Identifiable {
+struct AccountProfile: Codable, Hashable, Identifiable {
     let id: Int
     let nickname: String
     let avatarURLString: String?
@@ -34,7 +34,15 @@ struct AccountProfile: Decodable, Hashable, Identifiable {
     }
 }
 
-struct AccountDetail: Hashable {
+extension AccountProfile {
+    init(userID: Int, nickname: String, avatarURLString: String?) {
+        self.init(id: userID, nickname: nickname, avatarURLString: avatarURLString,
+                  backgroundURLString: nil, signature: nil, follows: nil, followeds: nil,
+                  eventCount: nil, playlistCount: nil, playlistBeSubscribedCount: nil)
+    }
+}
+
+struct AccountDetail: Codable, Hashable {
     let profile: AccountProfile
     let level: Int
     let listenSongs: Int

@@ -2,11 +2,24 @@ import SwiftUI
 import WebKit
 
 struct NeteaseLoginView: View {
-    private enum Method { case sms, qr, web }
+    enum Method: String, Identifiable, CaseIterable {
+        case sms, qr, web
+        var id: Self { self }
+
+        var searchTitle: String { L10n.string("ui.settings.login_method." + rawValue) }
+
+        func matches(_ query: String) -> Bool {
+            SettingsCatalog.matches(query, values: [searchTitle] + L10n.keywords("ui.settings.login_method." + rawValue + ".keywords"))
+        }
+    }
     @Environment(\.dismiss) private var dismiss
     @Environment(AppSettings.self) private var settings
-    @State private var method = Method.sms
+    @State private var method: Method
     @State private var sms = SMSLoginFields()
+
+    init(initialMethod: Method = .sms) {
+        _method = State(initialValue: initialMethod)
+    }
 
     var body: some View {
         VStack(spacing: 0) {

@@ -11,6 +11,7 @@ struct EqualizerSettingsView: View {
         Form {
             Section {
                 Toggle("ui.settings.equalizer.enabled", isOn: enabledBinding)
+                    .id("ui.settings.equalizer.enabled")
             } footer: {
                 Text(
                     AppFeatureAvailability.downloads
@@ -34,6 +35,7 @@ struct EqualizerSettingsView: View {
                         Text(preset.title).tag(preset)
                     }
                 }
+                .id("ui.settings.equalizer.preset")
 
                 valueSlider(
                     title: L10n.string("ui.settings.equalizer.preamp"),
@@ -41,6 +43,7 @@ struct EqualizerSettingsView: View {
                     range: AudioEqualizerPreferences.preampRange,
                     valueText: decibelText(settings.equalizer.preamp)
                 )
+                .id("ui.settings.equalizer.preamp")
             } header: {
                 Text("ui.settings.equalizer.gain.section")
             } footer: {
@@ -68,6 +71,7 @@ struct EqualizerSettingsView: View {
             } footer: {
                 Text("ui.settings.equalizer.bands.footer")
             }
+            .id("ui.settings.equalizer.bands.section")
             .disabled(!settings.equalizer.isEnabled)
         }
         .navigationTitle("ui.settings.equalizer.title")

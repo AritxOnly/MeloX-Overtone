@@ -83,7 +83,7 @@ struct NeteaseConversationView: View {
                     }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 5)
-                .glassEffect(.regular.interactive(), in: .capsule)
+                .background(Color(uiColor: .systemGray5), in: .capsule)
                 .padding(.horizontal, 44)
                 .frame(minHeight: 44, alignment: .top)
                 .offset(y: -6)

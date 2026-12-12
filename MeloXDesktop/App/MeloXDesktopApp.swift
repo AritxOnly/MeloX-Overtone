@@ -19,6 +19,7 @@ struct MeloXDesktopApp: App {
         Window("ui.app.name", id: "main") {
             DesktopRootView()
                 .environment(model)
+                .tint(model.settings.accent.color)
                 .environment(model.screenAwakeCoordinator)
                 .environment(\.locale, model.settings.appLanguage.locale)
                 .preferredColorScheme(
@@ -30,9 +31,9 @@ struct MeloXDesktopApp: App {
                 )
         }
         .windowStyle(.titleBar)
-        .windowToolbarStyle(.unified(showsTitle: false))
+        .windowToolbarStyle(.unified(showsTitle: true))
         .windowToolbarLabelStyle(fixed: .iconOnly)
-        .defaultSize(width: 1_272, height: 600)
+        .defaultSize(width: 980, height: 600)
         .commands {
             DesktopCommands(model: model)
         }
@@ -40,6 +41,7 @@ struct MeloXDesktopApp: App {
         Window("ui.desktop.mini_player", id: "mini-player") {
             DesktopMiniPlayerWindow()
                 .environment(model)
+                .tint(model.settings.accent.color)
                 .environment(\.locale, model.settings.appLanguage.locale)
                 .preferredColorScheme(model.settings.appearance.preferredColorScheme)
         }
@@ -73,6 +75,7 @@ struct MeloXDesktopApp: App {
         Settings {
             DesktopSettingsView()
                 .environment(model)
+                .tint(model.settings.accent.color)
                 .environment(\.locale, model.settings.appLanguage.locale)
                 .preferredColorScheme(model.settings.appearance.preferredColorScheme)
         }
