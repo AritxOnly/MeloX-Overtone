@@ -980,10 +980,11 @@ final class AppSettings {
         }
     }
 
+    // Route latency is transient; the listener’s saved offset stays independent of the device.
+    var airPlayLyricsLatency: TimeInterval = 0
+
     var wordByWordLyricsAdvanceTime: TimeInterval {
-        lyricsAdvanceTimeAppliesToWordByWord
-            ? lyricsAdvanceTime
-            : 0
+        (lyricsAdvanceTimeAppliesToWordByWord ? lyricsAdvanceTime : 0) - airPlayLyricsLatency
     }
 
     func effectiveLyricsAdvanceTime(
@@ -994,7 +995,7 @@ final class AppSettings {
             : lyricsPseudoWordByWord
         return usesWordByWordPresentation
             ? wordByWordLyricsAdvanceTime
-            : lyricsAdvanceTime
+            : lyricsAdvanceTime - airPlayLyricsLatency
     }
 
     func effectiveLyricsAdvanceTime(
