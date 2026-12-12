@@ -12,6 +12,8 @@ struct NowPlayingQueuePage: View {
     let onSongHeaderOffsetChange: (CGFloat) -> Void
     let onReorderingChange: (Bool) -> Void
     @State private var isReordering = false
+    @State private var isLoadingRadio = false
+    @State private var radioError: String?
 
     @State private var songHeaderHeight = NowPlayingSongHeader.referenceHeight
     @State private var scrollOffset: CGFloat = 0
@@ -86,6 +88,22 @@ struct NowPlayingQueuePage: View {
                     .clipped()
                 }
             }
+            .safeAreaInset(edge: .bottom) {
+                if player.isPrivateRoaming && !isReordering {
+                    Button {
+                        Task { await loadMoreRadio() }
+                    } label: {
+                        if isLoadingRadio {
+                            ProgressView()
+                        } else if let radioError {
+                            Label(radioError, systemImage: "arrow.clockwise")
+                        } else {
+                            Label("ui.explore.more_recommendations", systemImage: "plus.circle")
+                        }
+                    }
+                    .disabled(isLoadingRadio)
+                }
+            }
             .padding(.bottom, bottomContentInset)
         }
         .onDisappear {
@@ -100,6 +118,20 @@ struct NowPlayingQueuePage: View {
                 onSongHeaderHiddenChange(false)
                 onSongHeaderOffsetChange(0)
             }
+        }
+    }
+
+    private func loadMoreRadio() async {
+        guard !isLoadingRadio else { return }
+        isLoadingRadio = true
+        defer { isLoadingRadio = false }
+        do {
+            try await player.loadRoamingPage()
+            radioError = nil
+        } catch is CancellationError {
+            radioError = nil
+        } catch {
+            radioError = error.localizedDescription
         }
     }
 

@@ -48,6 +48,11 @@ final class PlayerStore {
     private(set) var volume: Double = 1
     private(set) var isListenTogetherSessionActive = false
     private(set) var isHeartModeActive = false
+    private var roamingSession: UUID?
+    @ObservationIgnored private var pendingRoamingAdvance: UUID?
+    @ObservationIgnored private var roamingPage: Task<Void, Error>?
+    var isPrivateRoaming: Bool { roamingSession != nil }
+
     private(set) var repeatMode: RepeatMode = .off
     private(set) var isAutoplayEnabled = false
     private(set) var isAutoMixEnabled = false
@@ -93,7 +98,7 @@ final class PlayerStore {
     }
     var upcomingQueueIndices: [Int] {
         playbackQueue.upcomingIndices(
-            wraps: repeatMode == .all
+            wraps: repeatMode == .all && !isPrivateRoaming
         )
     }
     var queueModeBadgeSystemImage: String? {
@@ -128,7 +133,7 @@ final class PlayerStore {
         autoMixTransitionProgress != nil
     }
     var canPlayNext: Bool {
-        isAutoplayEnabled
+        isPrivateRoaming || isAutoplayEnabled
             || (
                 queue.count > 1
                     && playbackQueue.canMove(
@@ -362,6 +367,7 @@ final class PlayerStore {
         repeatMode = RepeatMode(rawValue: snapshot.repeatMode) ?? .off
         volume = min(max(snapshot.volume, 0), 1)
         historySourceID = snapshot.historySourceID
+        roamingSession = snapshot.privateRoamingEnabled == true && !settings.cookie.isEmpty ? UUID() : nil
         isHeartModeActive = snapshot.heartModeEnabled ?? false
         isAutoplayEnabled = snapshot.autoplayEnabled ?? false
         isAutoMixEnabled = snapshot.autoMixEnabled ?? false
@@ -392,6 +398,7 @@ final class PlayerStore {
         }
         isAutoplayEnabled = false
         isAutoMixEnabled = false
+        endPrivateRoaming()
         isHeartModeActive = false
         cancelAutoMixPreparation()
         updateQueueModeIndicator()
@@ -431,6 +438,7 @@ final class PlayerStore {
             return
         }
 
+        endPrivateRoaming()
         isHeartModeActive = false
         if adoptsRoomPlayMode, !listenTogetherPlayModeTouched {
             applyListenTogetherPlayMode(playMode)
@@ -549,6 +557,7 @@ final class PlayerStore {
     ) async {
         let formerQueueIDs = listenTogetherDisplaySongIDs
         recordCurrentPlayback()
+        if songs != nil || !queue.contains(where: { $0.id == song.id }) { endPrivateRoaming() }
         isHeartModeActive = false
         if let songs, !songs.isEmpty {
             let index = songs.firstIndex(where: { $0.id == song.id }) ?? 0
@@ -585,6 +594,47 @@ final class PlayerStore {
         )
     }
 
+    func startPrivateRoaming(with songs: [Song]) async {
+        var seen = Set<Int>()
+        await replaceQueueAndPlay(
+            songs.filter { seen.insert($0.id).inserted }, sourceID: nil,
+            activatesHeartMode: false, privateRoaming: true,
+            shuffled: false, donatesMediaSuggestion: true
+        )
+    }
+
+    private func endPrivateRoaming() {
+        roamingPage?.cancel()
+        roamingPage = nil
+        roamingSession = nil
+    }
+
+    func loadRoamingPage() async throws {
+        guard let session = roamingSession else { return }
+        if let roamingPage { return try await roamingPage.value }
+        let cookie = settings.cookie
+        guard !cookie.isEmpty else { throw APIError.notLoggedIn }
+        let task = Task { @MainActor in
+            defer { if roamingSession == session { roamingPage = nil } }
+            // The radio endpoint serves small batches and can repeat the previous batch.
+            for _ in 0..<3 {
+                let batch = try await api.personalFM()
+                try Task.checkCancellation()
+                guard roamingSession == session, cookie == settings.cookie else { throw CancellationError() }
+                var known = Set(queue.map(\.id))
+                let newSongs = batch.filter { known.insert($0.id).inserted }
+                if !newSongs.isEmpty {
+                    playbackQueue.append(contentsOf: newSongs)
+                    persistSnapshot()
+                    return
+                }
+            }
+            throw APIError.server(statusCode: 200, message: L10n.string("ui.home.error.no_playable_recommendations"))
+        }
+        roamingPage = task
+        try await task.value
+    }
+
     func playHeartMode(
         playlistID: Int,
         seedSongID: Int
@@ -611,6 +661,7 @@ final class PlayerStore {
         _ songs: [Song],
         sourceID: Int?,
         activatesHeartMode: Bool,
+        privateRoaming: Bool = false,
         shuffled: Bool? = nil,
         donatesMediaSuggestion: Bool = false,
         isFullAlbum: Bool = false
@@ -626,6 +677,8 @@ final class PlayerStore {
             updateQueueModeIndicator(preferred: shuffled ? .shuffle : nil)
         }
         historySourceID = sourceID
+        endPrivateRoaming()
+        if privateRoaming && !isListenTogetherSessionActive { roamingSession = UUID() }
         isHeartModeActive = activatesHeartMode
         hasRecordedCurrentStart = false
         if donatesMediaSuggestion {
@@ -654,6 +707,7 @@ final class PlayerStore {
     }
 
     private func setLocalPlaybackIntent(_ shouldPlay: Bool) {
+        if !shouldPlay { pendingRoamingAdvance = nil }
         currentLoadShouldAutoplay = shouldPlay
         if shouldPlay {
             playbackIssue = nil
@@ -758,7 +812,29 @@ final class PlayerStore {
 
     private func moveToNext(recordingCurrentPlayback: Bool) async {
         guard !queue.isEmpty else { return }
-        if !playbackQueue.canMove(
+        if isPrivateRoaming, unplayedQueueIndices.isEmpty {
+            let advance = UUID()
+            pendingRoamingAdvance = advance
+            defer { if pendingRoamingAdvance == advance { pendingRoamingAdvance = nil } }
+            let session = roamingSession
+            let generation = loadGeneration
+            let revision = seekRevision
+            let index = currentIndex
+            func isCurrentAdvance() -> Bool {
+                pendingRoamingAdvance == advance && session == roamingSession
+                    && generation == loadGeneration && index == currentIndex && revision == seekRevision
+            }
+            do { try await loadRoamingPage() }
+            catch is CancellationError { return }
+            catch {
+                if isCurrentAdvance(), let song = currentSong {
+                    if !recordingCurrentPlayback { stopAtQueueEnd() }
+                    playbackIssue = PlaybackIssue(song: song, error: error)
+                }
+                return
+            }
+            guard isCurrentAdvance() else { return }
+        } else if !playbackQueue.canMove(
             by: 1,
             wraps: repeatMode == .all
         ), isAutoplayEnabled {
@@ -1958,6 +2034,7 @@ final class PlayerStore {
                 volume: volume,
                 historySourceID: historySourceID,
                 heartModeEnabled: isHeartModeActive,
+                privateRoamingEnabled: isPrivateRoaming,
                 autoplayEnabled: isAutoplayEnabled,
                 autoMixEnabled: isAutoMixEnabled,
                 queueModeIndicator: queueModeIndicator?.rawValue
@@ -2006,7 +2083,7 @@ final class PlayerStore {
     }
 
     private func appendAutoplayRecommendationsIfNeeded() async {
-        guard isAutoplayEnabled,
+        guard isAutoplayEnabled, !isPrivateRoaming,
               !isLoadingAutoplayRecommendations,
               playbackQueue.upcomingIndices(wraps: false).isEmpty,
               let currentSong, currentSong.id > 0,
@@ -2021,7 +2098,7 @@ final class PlayerStore {
             let recommendations = try await api.similarSongs(
                 id: currentSong.id
             )
-            guard isAutoplayEnabled, self.currentSong?.id == currentSong.id,
+            guard isAutoplayEnabled, !isPrivateRoaming, self.currentSong?.id == currentSong.id,
                   playbackQueue.upcomingIndices(wraps: false).isEmpty else { return }
             let existingSongIDs = Set(queue.map(\.id))
             let newSongs = recommendations.filter {

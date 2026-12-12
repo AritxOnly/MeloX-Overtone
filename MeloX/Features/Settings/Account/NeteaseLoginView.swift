@@ -13,6 +13,7 @@ struct NeteaseLoginView: View {
         }
     }
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppSettings.self) private var settings
     @State private var method: Method
     @State private var sms = SMSLoginFields()
 
@@ -32,7 +33,11 @@ struct NeteaseLoginView: View {
 
             switch method {
             case .sms: SMSLoginView(fields: $sms)
-            case .qr: QRLoginView()
+            case .qr:
+                NeteaseQRSignInView { cookie in
+                    settings.cookie = cookie
+                    dismiss()
+                }
             case .web: WebLoginView()
             }
         }
@@ -96,32 +101,5 @@ private struct WebLoginView: View {
                     try? await Task.sleep(for: .seconds(1))
                 }
             }
-    }
-}
-
-// Clear cookies left by installations that used web sign-in before upgrading.
-@MainActor
-enum NeteaseWebCookieStore {
-    private static let dataStore = WKWebsiteDataStore.default()
-
-    static func clear() async {
-        for cookie in await allCookies() where isNeteaseCookie(cookie) {
-            await dataStore.httpCookieStore.deleteCookie(cookie)
-        }
-    }
-
-    private static func allCookies() async -> [HTTPCookie] {
-        await withCheckedContinuation { continuation in
-            dataStore.httpCookieStore.getAllCookies { cookies in
-                continuation.resume(returning: cookies)
-            }
-        }
-    }
-
-    private static func isNeteaseCookie(_ cookie: HTTPCookie) -> Bool {
-        let domain = cookie.domain
-            .trimmingCharacters(in: CharacterSet(charactersIn: "."))
-            .lowercased()
-        return domain == "163.com" || domain.hasSuffix(".163.com")
     }
 }

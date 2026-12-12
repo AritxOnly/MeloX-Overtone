@@ -107,6 +107,7 @@ final class AppSettings {
     static let defaultLyricsFocusColorLeadTime = 0.0
     static let lyricsFocusColorLeadTimeRange = -0.3...0.3
     static let defaultLyricsRomanizationFontScale = 0.65
+    static let defaultLyricsRomanizationReadingAlignment = true
     static let defaultLyricsRomanizationOpacity = 0.9
     static let defaultLyricsTranslationFontScale = 0.65
     static let defaultLyricsTranslationOpacity = 0.9
@@ -231,6 +232,8 @@ final class AppSettings {
             "lyricsRomanizationOpacity"
         static let lyricsRomanizationDisplayMode =
             "lyricsRomanizationDisplayMode"
+        static let lyricsRomanizationReadingAlignment =
+            "lyricsRomanizationReadingAlignment"
         static let lyricsTranslationEnabled = "lyricsTranslationEnabled"
         static let lyricsTranslationDisplayMode = "lyricsTranslationDisplayMode"
         static let lyricsTranslationFontScale = "lyricsTranslationFontScale"
@@ -1051,6 +1054,15 @@ final class AppSettings {
         }
     }
 
+    var lyricsRomanizationReadingAlignment: Bool {
+        didSet {
+            defaults.set(
+                lyricsRomanizationReadingAlignment,
+                forKey: Key.lyricsRomanizationReadingAlignment
+            )
+        }
+    }
+
     var lyricsTranslationEnabled: Bool {
         didSet { defaults.set(lyricsTranslationEnabled, forKey: Key.lyricsTranslationEnabled) }
     }
@@ -1331,6 +1343,7 @@ final class AppSettings {
     let equalizer: AudioEqualizerPreferences
     let autoMix: AutoMixPreferences
     let floatingLyrics: FloatingLyricsPreferences
+    let menuBarLyrics: MenuBarLyricsPreferences
     let lyricsNotifications: LyricsNotificationPreferences
     let songRecognition: SongRecognitionPreferences
     let contentFeatures: ContentFeaturePreferences
@@ -1346,6 +1359,7 @@ final class AppSettings {
         equalizer = AudioEqualizerPreferences(defaults: defaults)
         autoMix = AutoMixPreferences(defaults: defaults)
         floatingLyrics = FloatingLyricsPreferences(defaults: defaults)
+        menuBarLyrics = MenuBarLyricsPreferences(defaults: defaults)
         lyricsNotifications = LyricsNotificationPreferences(
             defaults: defaults
         )
@@ -1722,6 +1736,9 @@ final class AppSettings {
                 forKey: Key.lyricsRomanizationDisplayMode
             ) ?? ""
         ) ?? .allLines
+        lyricsRomanizationReadingAlignment = defaults.object(
+            forKey: Key.lyricsRomanizationReadingAlignment
+        ) as? Bool ?? Self.defaultLyricsRomanizationReadingAlignment
         lyricsTranslationEnabled = defaults.object(forKey: Key.lyricsTranslationEnabled) as? Bool ?? true
         lyricsTranslationDisplayMode = LyricsTranslationDisplayMode(
             rawValue: defaults.string(forKey: Key.lyricsTranslationDisplayMode) ?? ""
@@ -2167,6 +2184,8 @@ final class AppSettings {
         lyricsRomanizationOpacity =
             Self.defaultLyricsRomanizationOpacity
         lyricsRomanizationDisplayMode = .allLines
+        lyricsRomanizationReadingAlignment =
+            Self.defaultLyricsRomanizationReadingAlignment
         lyricsTranslationEnabled = true
         lyricsTranslationDisplayMode = .focusedLine
         lyricsTranslationFontScale = Self.defaultLyricsTranslationFontScale
@@ -2200,6 +2219,7 @@ final class AppSettings {
         textPV.reset()
         appleMusicLyrics.reset()
         floatingLyrics.reset()
+        menuBarLyrics.reset()
         lyricsNotifications.reset()
         playerScreenAwakeMode = .lyrics
         rememberNowPlayingPage = false
