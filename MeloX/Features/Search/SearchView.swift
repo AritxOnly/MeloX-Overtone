@@ -36,6 +36,15 @@ struct SearchView: View {
                     .visibleDetailNavigationBar()
             } else {
                 VStack(spacing: 0) {
+                    if presented && submitted == nil {
+                        Picker("ui.navigation.search", selection: $inLibrary) {
+                            Text("ui.search.music_catalog").tag(false)
+                            Text("ui.search.personal_library").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        .padding(.horizontal)
+                        .padding(.vertical, 6)
+                    }
                     if presented || !keywords.isEmpty || submitted != nil {
                         if keywords.isEmpty {
                             recentList
@@ -57,10 +66,6 @@ struct SearchView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .visibleDetailNavigationBar()
                 .modifier(TabRootNavigationBar())
-                .searchScopes($inLibrary, activation: .onSearchPresentation) {
-                    Text("ui.search.music_catalog").tag(false)
-                    Text("ui.search.personal_library").tag(true)
-                }
             }
         }
         .navigationTitle("ui.navigation.search")
