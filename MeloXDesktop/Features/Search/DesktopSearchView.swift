@@ -386,7 +386,7 @@ struct DesktopSearchView: View {
                         ScrollView(.horizontal) {
                             LazyHStack(alignment: .top, spacing: 16) {
                                 ForEach(artists) { artist in
-                                    DesktopMediaCard(title: artist.name, subtitle: nil, artworkURL: artist.artworkURL, isCircular: true,
+                                    DesktopMediaCard(title: artist.name, linksTitle: true, artworkURL: artist.artworkURL, isCircular: true,
                                                      action: { model.ui.navigate(to: .artist(artist.id)) }).frame(width: min(164, max(120, (contentWidth - 68) / 5.5)))
                                 }
                             }
@@ -399,7 +399,7 @@ struct DesktopSearchView: View {
                         ScrollView(.horizontal) {
                             LazyHStack(alignment: .top, spacing: 16) {
                                 ForEach(albums) { album in
-                                    DesktopMediaCard(title: album.name, subtitle: album.artistText, artworkURL: album.artworkURL,
+                                    DesktopMediaCard(title: album.name, creditArtists: album.artists, artworkURL: album.artworkURL,
                                                      action: { model.ui.navigate(to: .album(album.id)) }).frame(width: 146)
                                 }
                             }

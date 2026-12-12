@@ -12,10 +12,8 @@ struct DesktopSettingsView: View {
     var body: some View {
         VStack(spacing: 0) {
             TabView(selection: $selection) {
-                ScrollView {
-                    DesktopGeneralSettingsView()
-                        .frame(maxWidth: .infinity)
-                }
+                DesktopGeneralSettingsView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .tabItem { Label("ui.desktop.settings.tab.general", systemImage: "gearshape") }
                 .tag(DesktopSettingsTab.general)
                 DesktopContentFeatureSettingsView()
@@ -148,6 +146,7 @@ private struct DesktopPlaybackAndLyricsSettingsView: View {
 }
 
 private struct DesktopGeneralSettingsView: View {
+    @State private var editingSource: MusicSourcePackage?
     @AppStorage("motionArtworkEnabled") private var motionArtworkEnabled = true
     @Environment(DesktopAppModel.self) private var model
 
@@ -177,7 +176,7 @@ private struct DesktopGeneralSettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
-            MusicSourceSettingsSection()
+            MusicSourceSettingsSection { editingSource = $0 }
 
             Section("ui.desktop.settings.appearance") {
                 Picker("ui.desktop.settings.appearance", selection: $settings.appearance) {
@@ -293,6 +292,10 @@ private struct DesktopGeneralSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .sheet(item: $editingSource) { package in
+            NavigationStack { MusicSourceEditor(package: package) }
+                .frame(minWidth: 420, minHeight: 380)
+        }
         .onChange(of: settings.musicArea) { _, _ in
             Task {
                 await model.home.load(force: true)

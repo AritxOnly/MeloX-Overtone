@@ -4,6 +4,7 @@ struct GeneralSettingsView: View {
     @Environment(AppSettings.self) private var settings
 
     @State private var classicIcon = UIApplication.shared.alternateIconName == "AppIconClassic"
+    @State private var editingSourceID: String?
     @State private var changingIcon = false
     @State private var iconError: String?
 
@@ -80,7 +81,7 @@ struct GeneralSettingsView: View {
                 )
             }
 
-            MusicSourceSettingsSection()
+            MusicSourceSettingsSection { editingSourceID = $0.id }
 
             Section("ui.navigation.search") {
                 Toggle("ui.settings.general.search_suggestions", isOn: $settings.searchSuggestionsEnabled)
@@ -95,6 +96,11 @@ struct GeneralSettingsView: View {
                 .id("ui.settings.general.cache_page_content")
             } footer: {
                 Text("ui.settings.general.cache_page_content.footer")
+            }
+        }
+        .navigationDestination(item: $editingSourceID) { id in
+            if let package = MusicSourceLibrary.shared.packages.first(where: { $0.id == id }) {
+                MusicSourceEditor(package: package)
             }
         }
         .navigationTitle("ui.settings.catalog.general.title")

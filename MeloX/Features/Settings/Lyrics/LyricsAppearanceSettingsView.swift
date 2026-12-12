@@ -32,13 +32,14 @@ struct LyricsAppearanceSettingsView: View {
                 if settings.lyricsStyle == .appleMusic {
                     Toggle(isOn: $settings.usesMelismaRenderer) {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(verbatim: "MelismaKit")
+                            Text("ui.settings.lyrics.appearance.melisma")
                             Text("ui.settings.lyrics.appearance.melisma.description")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
+                    .id("ui.settings.lyrics.appearance.melisma")
                     Picker(
                         "ui.settings.lyrics.appearance.motion_preset",
                         selection: $appleMusicLyrics.motionPreset

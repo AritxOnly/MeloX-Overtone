@@ -69,7 +69,7 @@ struct DesktopArtistDetailView: View {
                                     }
                                 }
                                 if songs.count > 6 {
-                                    Button(showsAllSongs ? L10n.string("ui.common.collapse") : L10n.string("ui.common.expand")) {
+                                    Button(showsAllSongs ? L10n.string("ui.common.collapse") : L10n.string("ui.common.more")) {
                                         showsAllSongs.toggle()
                                     }.buttonStyle(.link)
                                 }

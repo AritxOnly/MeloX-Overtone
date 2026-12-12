@@ -17,10 +17,10 @@
 | 页面 | 应保留的可见行为 | 实现入口与历史依据 |
 | --- | --- | --- |
 | 艺人详情 | 艺人主图向同一张图生成的背景渐隐，滚动和主题切换时衔接连续。三个播控按钮为平面圆形，分享和更多使用系统 `primary` 前景色。置顶最新专辑卡片外圆角 30 pt、封面圆角 16 pt，卡片无描边。 | `MeloX/Features/Artist/`、`MeloX/Shared/Media/ImmersiveCollectionArtwork.swift` · `b65e8ea` |
-| 播放器与歌词 | 动态封面上下缘与背景融合，从后台或歌词页返回后可恢复。点大封面进入歌词，点歌词页封面回到大封面；无歌词时左下角入口灰显禁用。核对 iPhone 与 iPad 横屏的入口。 | `MeloX/Features/Player/`、`MeloX/Core/Lyrics/` · `b7b5095`、`bbe3175` |
+| 播放器与歌词 | 动态封面上下缘与背景融合，从后台或歌词页返回后可恢复。点大封面进入歌词，点歌词页封面回到大封面；无歌词时左下角入口灰显禁用。默认沿用原歌词引擎，Apple Music 风格可选 MelismaKit。核对 iPhone 与 iPad 横屏的入口、AirPlay 延迟补偿和 iPad 歌词栏两侧的高亮。 | `MeloX/Features/Player/`、`MeloX/Core/Lyrics/` · `b7b5095`、`bbe3175` |
 | 专辑、歌单与歌曲行 | 专辑长标题可占两行并增加行高，单行保持紧凑。保留正在播放的波形、适用的滑动操作，以及专辑和歌单分享按钮旁的下载进度。顺序播放整张专辑时保留原曲衔接。 | `MeloX/Features/Album/`、`MeloX/Features/Playlist/`、`MeloX/Shared/Media/`、`MeloX/Core/Playback/` · `d3e151a`、`b7b802f`、`bbe3175` |
 | 首页、资料库与外观设置 | 首页右上角头像进入个人页，资料库提供新建歌单入口、“最近在听”和分类浏览，设置支持独立强调色与 App 图标。 | `MeloX/App/ContentView.swift`、`MeloX/Features/Library/`、`MeloX/Features/Settings/Application/` · `d3e151a`、`b525adf`、`49303e1` |
-| 搜索 | 发现、历史和输入联想使用标准顶栏；提交后用带分类筛选和滚动边缘效果的结果页，再点搜索标签可聚焦输入框。音源开关影响查询来源，所有配置都应保留弦外结果列表与播放状态的呈现。改动时对照全开和仅网易云两种配置。 | `MeloX/Features/Search/`、`MeloX/Shared/Media/TrackRowView.swift`、`MeloXShared/MusicSources/` · `49303e1`、`b3ddc26` |
+| 搜索 | 发现、历史和输入联想使用标准顶栏；提交后用带分类筛选和滚动边缘效果的结果页，再点搜索标签可聚焦输入框。音源开关影响查询来源，所有配置都应保留弦外结果列表与播放状态的呈现。iPad 常规宽度从侧栏打开独立搜索页。改动时对照全开和仅网易云两种配置。 | `MeloX/Features/Search/`、`MeloX/Shared/Media/TrackRowView.swift`、`MeloXShared/MusicSources/` · `49303e1`、`b3ddc26` |
 | 账号与社交 | 保留游客个人页、短信／扫码／网页登录入口；紧凑收件箱、会话进出时底栏渐隐渐显、点头像或昵称进入个人页，以及评论和提及的切换与通知跳转。 | `MeloX/Features/Account/`、`MeloX/Features/Settings/Account/`、`MeloX/Features/Messages/`、`MeloX/Features/Song/` · `62568e9`、`0d2942f`、`b7b5095` |
 | 设置与关于 | 设置使用系统分组列表，搜索使用系统底部工具栏，列表滚动到工具栏背后。可搜索二、三级页面中的具体设置，结果显示所在路径；点选后定位到页面或控件，返回保留查询。账号区提供登录、账号状态与退出登录；首页头像进入个人主页，私信和听歌识曲从个人主页进入。识曲音源和时长仍在「发现内容」配置。关于页头组合中英文字标、当前图标、强调色和实际版本／构建号，展示 AritxOnly、上游作者和弦外官网，保留更新及许可入口。开发者选项中的「听歌时长同步诊断」可在 Release 中开始观察和刷新网易云听歌足迹，重启后保留本机上报计数与足迹读数。 | `MeloX/Features/Settings/Root/`、`MeloX/Features/Settings/Account/SettingsAccountSection.swift`、`MeloX/Features/Settings/Application/AboutView.swift` |
 | 歌曲资料 | 歌曲列表通过导航栈进入，播放器通过继承深色外观的大尺寸弹层进入。制作团队与歌曲百科共用横排封面、歌名、艺人和专辑，使用系统分段选择器切换；人员行仅在有关联艺人时跳转。百科优先展示回忆坐标，保留资料、关联作品与共建入口。使用系统分组列表和弦外强调色，核对深浅色、放大字号和百科空态。 | `MeloX/Features/Song/SongDetailView.swift`、`MeloX/Features/Song/SongWikiContent.swift`、`docs/prototypes/song-details/index.html` |
@@ -34,7 +34,7 @@
 | --- | --- |
 | 首页、发现与播客 | `DesktopHomeView` 根据用户排序显示同一份首页推荐，右上角头像进入账户。发现页有置顶歌单分类、精选横排和曲库新歌入口。搜索分类进入在线内容。播客从边栏浏览分类、节目和分集。 |
 | 搜索 | `DesktopSearchView` 接受工具栏输入、历史和联想。提交后先显示最佳结果、艺人和专辑横排；点分组标题或工具栏菜单可筛选歌曲、专辑、艺人、歌单和已开启的播客。全音源和仅网易云均通过 `DesktopTrackRow` 显示歌曲。 |
-| 艺人、专辑与歌单 | `DesktopArtistDetailView` 从同一张主图取色，保留浅深色渐变、平面圆形操作和置顶新作。专辑及歌单在左侧显示封面，右侧显示元信息和播放操作，工具栏提供分享、下载和整张集合搜索。专辑顺播与随机播使用不同的队列语义。 |
+| 艺人、专辑与歌单 | `DesktopArtistDetailView` 从同一张主图取色，保留浅深色渐变、平面圆形操作和置顶新作。专辑及歌单在左侧显示封面，右侧显示元信息和播放操作，工具栏提供分享、下载和整张集合搜索。专辑顺播与随机播使用不同的队列语义。艺人页从「查看全部」进入可分页、可搜索的歌曲和专辑目录。署名链接复用现有布局和弦外路由，迷你播放器中的链接打开主窗口。 |
 | 播放器、歌词与队列 | 底栏和迷你播放器的长标题可滚动。打开播放窗口后可点封面切换歌词；无歌词时入口禁用。动态封面跟随播放、窗口活动状态与减少动态效果设置，曲目信息保持在同一位置。 |
 | 资料库、下载与云盘 | `DesktopLibraryView` 以原生多列表格呈现歌曲，艺人页使用可选择的艺人列表和右侧作品分栏，歌单按创建与收藏分组；最近播放按封面展示收听过的集合与最近歌曲所属专辑，下方保留逐首播放，按收藏、下载或歌单归属筛选。下载页可看传输进度，云盘搜索与排序涵盖分页数据。新建歌单从歌单页进入。 |
 | 账号、收件箱与评论 | 主页头像可以打开游客页。登录窗口可选短信、扫码或网页。收件箱有私信、评论、提及等入口，会话收起底部播放栏。歌曲资料和通知复用同一讨论页，普通打开从头图开始，通知携带目标评论 ID。 |

@@ -335,7 +335,7 @@ enum SettingsSearchIndex {
             let customMotion = appleMusic && settings.appleMusicLyrics.motionPreset == .custom
             add("ui.settings.lyrics.appearance.style", group: "ui.settings.lyrics.appearance.section.style")
             if appleMusic {
-                add("ui.settings.lyrics.appearance.motion_preset", group: "ui.settings.lyrics.appearance.section.style")
+                add("ui.settings.lyrics.appearance.melisma", "ui.settings.lyrics.appearance.motion_preset", group: "ui.settings.lyrics.appearance.section.style")
             }
             if settings.appleMusicLyrics.usesAppleMusic26Motion && appleMusic {
                 add(

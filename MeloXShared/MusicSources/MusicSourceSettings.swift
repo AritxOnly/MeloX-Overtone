@@ -5,11 +5,7 @@ struct MusicSourceSettingsSection: View {
     private let library = MusicSourceLibrary.shared
     @State private var importing = false
     @State private var candidate: MusicSourcePackage?
-    #if os(macOS)
-    @State private var editing: MusicSourcePackage?
-    #else
-    @State private var editingID: String?
-    #endif
+    let configure: (MusicSourcePackage) -> Void
     @State private var errorMessage: String?
 
     var body: some View {
@@ -27,11 +23,7 @@ struct MusicSourceSettingsSection: View {
                     ))
                     Spacer(minLength: 12)
                     Button("ui.sources.configure", systemImage: "info.circle") {
-                        #if os(macOS)
-                        editing = package
-                        #else
-                        editingID = package.id
-                        #endif
+                        configure(package)
                     }
                         .labelStyle(.iconOnly).buttonStyle(.borderless)
                 }
@@ -54,25 +46,13 @@ struct MusicSourceSettingsSection: View {
         } message: { package in
             Text(verbatim: package.manifest.name + " " + package.manifest.version + "\n" + package.manifest.permissions.network.joined(separator: ", "))
         }
-        #if os(macOS)
-        .sheet(item: $editing) { package in
-            NavigationStack { MusicSourceEditor(package: package) }
-                .frame(minWidth: 420, minHeight: 380)
-        }
-        #else
-        .navigationDestination(item: $editingID) { id in
-            if let package = library.packages.first(where: { $0.id == id }) {
-                MusicSourceEditor(package: package)
-            }
-        }
-        #endif
         .alert("ui.error.operation_failed.title", isPresented: Binding(
             get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
         )) { Button("ui.common.ok") {} } message: { Text(errorMessage ?? "") }
     }
 }
 
-private struct MusicSourceEditor: View {
+struct MusicSourceEditor: View {
     @Environment(\.dismiss) private var dismiss
     let package: MusicSourcePackage
     @State private var values: [String: String] = [:]
